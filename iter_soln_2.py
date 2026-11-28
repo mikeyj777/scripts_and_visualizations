@@ -79,3 +79,5 @@ fig.update_layout(
 )
 
 fig.show(config={'scrollZoom': True})
+
+pass
