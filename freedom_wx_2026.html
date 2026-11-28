@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carnival Freedom — Port Weather Outlook</title>
+<style>
+  :root {
+    --navy: #0a1628;
+    --navy-light: #12233f;
+    --gold: #c4a464;
+    --gold-dim: rgba(196, 164, 100, 0.35);
+    --text: #e8dfc8;
+    --text-dim: rgba(232, 223, 200, 0.55);
+    --good: #7fbf8f;
+    --warn: #d9a441;
+    --bad: #d9704a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--navy);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 16px 60px;
+  }
+
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  h1 {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: 0.02em;
+  }
+
+  .subtitle {
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  .status-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin: 18px 0 24px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .refresh-btn {
+    background: var(--gold);
+    color: var(--navy);
+    border: none;
+    padding: 8px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .refresh-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(196,164,100,0.25);
+  }
+  .refresh-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .table-card {
+    background: var(--navy-light);
+    border: 1px solid var(--gold-dim);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  thead th {
+    background: rgba(196, 164, 100, 0.08);
+    color: var(--gold);
+    text-align: left;
+    padding: 14px 12px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--gold-dim);
+    white-space: nowrap;
+  }
+
+  tbody td {
+    padding: 14px 12px;
+    border-bottom: 1px solid rgba(196, 164, 100, 0.1);
+    vertical-align: middle;
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: rgba(196, 164, 100, 0.04); }
+
+  .day-cell {
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .date-sub {
+    display: block;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-weight: 400;
+    margin-top: 2px;
+  }
+
+  .port-cell {
+    color: var(--gold);
+    font-weight: 500;
+  }
+
+  .metric {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .loading-dots {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .loading-dots span {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--gold-dim);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .loading-dots span:nth-child(2) { animation-delay: 0.15s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes pulse {
+    0%, 80%, 100% { opacity: 0.3; }
+    40% { opacity: 1; }
+  }
+
+  .error-text {
+    color: var(--bad);
+    font-size: 12px;
+  }
+
+  .rain-none { color: var(--good); }
+  .rain-some { color: var(--warn); }
+  .rain-lots { color: var(--bad); }
+
+  footer {
+    margin-top: 24px;
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.6;
+    text-align: center;
+  }
+  footer a { color: var(--gold); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (max-width: 640px) {
+    table, thead, tbody, th, td, tr { display: block; }
+    thead { display: none; }
+    tbody tr {
+      border-bottom: 1px solid var(--gold-dim);
+      padding: 14px 12px;
+    }
+    tbody td {
+      border-bottom: none;
+      padding: 4px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    tbody td::before {
+      content: attr(data-label);
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .day-cell { display: block !important; }
+    .day-cell::before { content: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>⚓ Carnival Freedom — Port Weather Outlook</h1>
+      <div class="subtitle">Live forecast, pulled and aggregated per port day</div>
+    </header>
+
+    <div class="status-bar">
+      <span id="status-text">Loading forecasts…</span>
+      <button class="refresh-btn" id="refresh-btn" onclick="loadAll()">Refresh</button>
+    </div>
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Port</th>
+            <th>Peak Temp</th>
+            <th>Peak Dew Point</th>
+            <th>Avg Wind</th>
+            <th>Rainfall</th>
+          </tr>
+        </thead>
+        <tbody id="table-body">
+          <!-- rows injected by JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <footer>
+      Data from <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (free, no API key).
+      Peak dew point and average wind are computed client-side from hourly data for each date.
+      Sea day coordinates are the midpoint between the prior port and Port Canaveral.
+      Forecasts refresh each time this page loads — figures may shift slightly as the sail date approaches.
+    </footer>
+  </div>
+
+<script>
+  // ---- Itinerary configuration ----
+  // Each stop: label shown in the Day column, port name, ISO date (ship's local date in port),
+  // and the lat/lon to query. Sea day uses the midpoint between the prior port and Port Canaveral.
+  const STOPS = [
+    { day: "Mon 7/13", port: "Port Canaveral (embark)", date: "2026-07-13", lat: 28.416550,  lon: -80.62914 },
+    { day: "Tue 7/14", port: "Nassau",                  date: "2026-07-14", lat: 25.08244,  lon: -77.33983 },
+    { day: "Wed 7/15", port: "Celebration Key",         date: "2026-07-15", lat: 26.57315, lon: -78.48749 },
+    { day: "Thu 7/16", port: "Half Moon Cay",           date: "2026-07-16", lat: 24.57609,  lon: -75.95206 },
+    { day: "Fri 7/17", port: "Sea Day (midpoint)",      date: "2026-07-17", lat: 26.540135, lon: -76.742729 },
+    { day: "Sat 7/18", port: "Port Canaveral (disembark)", date: "2026-07-18", lat: 28.416550, lon: -80.62914 },
+  ];
+
+  const tableBody = document.getElementById("table-body");
+  const statusText = document.getElementById("status-text");
+  const refreshBtn = document.getElementById("refresh-btn");
+
+  function buildUrl(stop) {
+    const params = new URLSearchParams({
+      latitude: stop.lat,
+      longitude: stop.lon,
+      daily: "temperature_2m_max,precipitation_sum",
+      hourly: "dew_point_2m,wind_speed_10m",
+      temperature_unit: "fahrenheit",
+      wind_speed_unit: "mph",
+      precipitation_unit: "inch",
+      timezone: "America/New_York",
+      start_date: stop.date,
+      end_date: stop.date,
+    });
+    return `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
+  }
+
+  function rainClass(inches) {
+    if (inches === null || isNaN(inches)) return "";
+    if (inches < 0.05) return "rain-none";
+    if (inches < 0.3) return "rain-some";
+    return "rain-lots";
+  }
+
+  function renderLoadingRows() {
+    tableBody.innerHTML = STOPS.map((stop, i) => `
+      <tr id="row-${i}">
+        <td class="day-cell" data-label="Day">${stop.day}<span class="date-sub">${stop.date}</span></td>
+        <td class="port-cell" data-label="Port">${stop.port}</td>
+        <td data-label="Peak Temp"><span class="loading-dots"><span></span><span></span><span></span></span></td>
+        <td data-label="Peak Dew Point"><span class="loading-dots"><span></span><span></span><span></span></span></td>
+        <td data-label="Avg Wind"><span class="loading-dots"><span></span><span></span><span></span></span></td>
+        <td data-label="Rainfall"><span class="loading-dots"><span></span><span></span><span></span></span></td>
+      </tr>
+    `).join("");
+  }
+
+  async function fetchStop(stop, index) {
+    const row = document.getElementById(`row-${index}`);
+    try {
+      const res = await fetch(buildUrl(stop));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      const peakTemp = data.daily?.temperature_2m_max?.[0];
+      const totalRain = data.daily?.precipitation_sum?.[0];
+      const dewPoints = data.hourly?.dew_point_2m || [];
+      const windSpeeds = data.hourly?.wind_speed_10m || [];
+
+      const peakDew = dewPoints.length ? Math.max(...dewPoints) : null;
+      const avgWind = windSpeeds.length
+        ? windSpeeds.reduce((a, b) => a + b, 0) / windSpeeds.length
+        : null;
+
+      const cells = row.querySelectorAll("td");
+      cells[2].innerHTML = `<span class="metric">${peakTemp != null ? peakTemp.toFixed(0) + "°F" : "—"}</span>`;
+      cells[3].innerHTML = `<span class="metric">${peakDew != null ? peakDew.toFixed(0) + "°F" : "—"}</span>`;
+      cells[4].innerHTML = `<span class="metric">${avgWind != null ? avgWind.toFixed(1) + " mph" : "—"}</span>`;
+      cells[5].innerHTML = totalRain != null
+        ? `<span class="metric ${rainClass(totalRain)}">${totalRain.toFixed(2)} in</span>`
+        : "—";
+
+      return true;
+    } catch (err) {
+      const cells = row.querySelectorAll("td");
+      for (let i = 2; i < cells.length; i++) {
+        cells[i].innerHTML = `<span class="error-text">error</span>`;
+      }
+      console.error(`Failed to fetch weather for ${stop.port}:`, err);
+      return false;
+    }
+  }
+
+  async function loadAll() {
+    refreshBtn.disabled = true;
+    statusText.textContent = "Loading forecasts…";
+    renderLoadingRows();
+
+    const results = await Promise.all(STOPS.map((stop, i) => fetchStop(stop, i)));
+    const failCount = results.filter((ok) => !ok).length;
+
+    statusText.textContent = failCount === 0
+      ? `Updated ${new Date().toLocaleString()}`
+      : `Updated ${new Date().toLocaleString()} — ${failCount} location(s) failed to load`;
+    refreshBtn.disabled = false;
+  }
+
+  loadAll();
+</script>
+</body>
+</html>

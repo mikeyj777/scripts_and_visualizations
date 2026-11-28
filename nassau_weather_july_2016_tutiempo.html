@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nassau Precipitation Data - July (2000-2025)</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        
+        /* Custom scrollbar for the large matrix */
+        .matrix-container::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        .matrix-container::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+            border-radius: 6px;
+        }
+        .matrix-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 6px;
+            border: 2px solid #f1f5f9;
+        }
+        .matrix-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+
+        /* Hurricane Cross-Hatch Pattern */
+        .storm-hatch {
+            background: repeating-linear-gradient(
+                -45deg,
+                rgba(59, 130, 246, 0.05),
+                rgba(59, 130, 246, 0.05) 6px,
+                rgba(59, 130, 246, 0.25) 6px,
+                rgba(59, 130, 246, 0.25) 12px
+            ) !important;
+        }
+        
+        /* Sticky positioning constraints */
+        th.sticky-col { position: sticky; left: 0; z-index: 10; background-color: #f8fafc; }
+        th.sticky-top { position: sticky; top: 0; z-index: 10; }
+        th.sticky-top.sticky-col { z-index: 30; }
+        td { min-width: 70px; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <header class="bg-white shadow-sm border-b border-slate-200 py-6 px-4 sm:px-8 sticky top-0 z-40">
+        <div class="max-w-[1400px] mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900 flex items-center gap-2">
+                    <svg class="w-7 h-7 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                    Nassau July Precipitation Matrix (2000-2025)
+                </h1>
+                <p class="text-sm text-slate-500 mt-1">Live scraping from TuTiempo.net • Converted to Imperial Units (inches)</p>
+            </div>
+            <div id="status-container" class="flex items-center gap-3 text-sky-700 font-medium bg-sky-50 py-2 px-4 rounded-full border border-sky-100">
+                <svg id="status-indicator" class="w-5 h-5 animate-spin text-sky-500" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span id="status-text">Scraping Data...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Error State -->
+    <div id="error-container" class="hidden max-w-3xl mx-auto mt-8 p-6 bg-red-50 border border-red-200 rounded-2xl shadow-sm text-center mx-4 sm:mx-auto">
+        <svg class="w-12 h-12 text-red-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+        <h2 class="text-xl font-bold text-red-800 mb-2">Web Scraper Blocked</h2>
+        <p class="text-red-600 mb-4" id="error-message">The CORS proxy used to scrape TuTiempo.net is being blocked by your network or ad-blocker. Please disable strict tracking protection or try another network to allow the fetch request.</p>
+        <button onclick="location.reload()" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium">Reload Page</button>
+    </div>
+
+    <main class="flex-grow p-4 sm:px-8 py-8 w-full max-w-[1400px] mx-auto" id="main-content">
+        
+        <!-- Legend -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-6 flex flex-wrap items-center gap-x-8 gap-y-3">
+            <h3 class="text-sm font-semibold text-slate-700 uppercase tracking-wider mr-2">Legend:</h3>
+            <div class="flex items-center gap-2 text-sm text-slate-700">
+                <span class="w-5 h-5 rounded bg-orange-100 border border-orange-300"></span> El Niño
+            </div>
+            <div class="flex items-center gap-2 text-sm text-slate-700">
+                <span class="w-5 h-5 rounded bg-teal-100 border border-teal-300"></span> La Niña
+            </div>
+            <div class="flex items-center gap-2 text-sm text-slate-700">
+                <span class="w-5 h-5 rounded bg-slate-100 border border-slate-300"></span> Neutral
+            </div>
+            <div class="flex items-center gap-2 text-sm text-slate-700 ml-auto">
+                <span class="w-6 h-6 border border-blue-400 storm-hatch rounded shadow-sm"></span> 
+                <span>Hurricane / Tropical Storm over Nassau</span>
+            </div>
+        </div>
+
+        <!-- Data Matrix -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="matrix-container overflow-auto max-h-[70vh] relative w-full">
+                <table class="min-w-full border-collapse text-sm text-center">
+                    <thead id="table-head">
+                        <tr id="table-head-row">
+                            <th class="sticky-top sticky-col px-4 py-4 border-b-2 border-r-2 border-slate-300 font-bold text-slate-700 w-20 shadow-[2px_2px_5px_rgba(0,0,0,0.05)]">
+                                Day <span class="text-xs font-normal block text-slate-500">(July)</span>
+                            </th>
+                            <!-- Years injected here dynamically -->
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="bg-white">
+                        <!-- Rows injected here dynamically -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Data & Climatic Configuration
+        const START_YEAR = 2000;
+        const END_YEAR = 2025;
+        const years = Array.from({length: END_YEAR - START_YEAR + 1}, (_, i) => START_YEAR + i);
+
+        // ENSO Classifications (Summer months)
+        const ensoStates = {
+            2000: 'La Niña', 2001: 'Neutral', 2002: 'El Niño', 2003: 'Neutral', 2004: 'El Niño',
+            2005: 'Neutral', 2006: 'El Niño', 2007: 'La Niña', 2008: 'Neutral', 2009: 'El Niño',
+            2010: 'La Niña', 2011: 'La Niña', 2012: 'Neutral', 2013: 'Neutral', 2014: 'Neutral',
+            2015: 'El Niño', 2016: 'Neutral', 2017: 'La Niña', 2018: 'El Niño', 2019: 'El Niño',
+            2020: 'La Niña', 2021: 'La Niña', 2022: 'La Niña', 2023: 'El Niño', 2024: 'La Niña', 
+            2025: 'La Niña'
+        };
+
+        const ensoColors = {
+            'El Niño': 'bg-orange-50 text-orange-900 border-orange-200',
+            'La Niña': 'bg-teal-50 text-teal-900 border-teal-200',
+            'Neutral': 'bg-slate-50 text-slate-800 border-slate-200'
+        };
+
+        // Specific days in July where storms affected Nassau area
+        const storms = {
+            2005: [9, 10, 16, 17], // Dennis & Emily
+            2014: [3, 4],          // Arthur
+            2020: [31],            // Isaias
+            2021: [4, 5]           // Elsa
+        };
+
+        let proxyBlocked = false;
+
+        // Initialize Table UI
+        function initTable() {
+            const thead = document.getElementById('table-head-row');
+            const tbody = document.getElementById('table-body');
+
+            // Generate Header Columns for Years
+            years.forEach(year => {
+                const th = document.createElement('th');
+                const enso = ensoStates[year] || 'Neutral';
+                const colorClass = ensoColors[enso];
+                th.className = `sticky-top px-3 py-3 border-b-2 border-r border-slate-200 font-bold ${colorClass} min-w-[80px]`;
+                th.innerHTML = `
+                    <div class="text-base">${year}</div>
+                    <div class="text-[10px] font-medium uppercase tracking-wider opacity-75 mt-1">${enso}</div>
+                `;
+                thead.appendChild(th);
+            });
+
+            // Generate 31 Rows for July
+            for (let day = 1; day <= 31; day++) {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-sky-50/50 transition-colors group";
+                
+                // Fixed Day Column
+                const tdDay = document.createElement('th');
+                tdDay.className = "sticky-col px-3 py-2 border-b border-r-2 border-slate-200 font-semibold text-slate-700 shadow-[2px_0_5px_rgba(0,0,0,0.02)] group-hover:bg-slate-50";
+                tdDay.textContent = day;
+                tr.appendChild(tdDay);
+                
+                // Data Cells for each year
+                years.forEach(year => {
+                    const td = document.createElement('td');
+                    let cellClasses = "px-3 py-2 border-b border-r border-slate-200 text-sm relative ";
+                    
+                    if (storms[year] && storms[year].includes(day)) {
+                        cellClasses += "storm-hatch ";
+                        td.title = "Hurricane / Tropical Storm passed over or near Nassau";
+                    }
+                    
+                    td.className = cellClasses;
+                    td.id = `cell-${year}-${day}`;
+                    td.innerHTML = '<span class="animate-pulse text-slate-300">...</span>';
+                    
+                    tr.appendChild(td);
+                });
+                
+                tbody.appendChild(tr);
+            }
+        }
+
+        // Web Scraper logic using a CORS proxy
+        async function fetchYearData(year, retries = 1) {
+            const url = `https://www.tutiempo.net/clima/07-${year}/ws-780730.html`;
+            // Using allorigins as a reliable free public CORS proxy to grab HTML
+            const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+            
+            try {
+                const response = await fetch(proxyUrl);
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                
+                const data = await response.json();
+                if (!data.contents) throw new Error("Empty proxy contents");
+                console.log("data: ", data);
+                // Parse HTML into a virtual DOM
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(data.contents, "text/html");
+                
+                // Try robust table selectors to find weather data table
+                let targetTable = doc.querySelector('.medias.mensuales');
+                if (!targetTable) {
+                    const tables = Array.from(doc.querySelectorAll('table'));
+                    targetTable = tables.find(t => {
+                        const text = t.textContent.toUpperCase();
+                        return (text.includes(' PP ') || text.includes(' PR ') || text.includes(' PRECIP ')) && text.includes(' T ');
+                    });
+                }
+                
+                if (!targetTable) {
+                    if (doc.body.textContent.includes('Captcha') || doc.body.textContent.includes('Access Denied')) {
+                        throw new Error("Captcha Block");
+                    }
+                    throw new Error("Data table missing in HTML");
+                }
+                
+                const rows = Array.from(targetTable.querySelectorAll('tr'));
+                const yearData = {};
+                
+                // Dynamically find Precipitation column index (usually 6th or 7th)
+                let prIndex = 6; 
+                const headerRow = rows.find(r => r.querySelector('th') || r.querySelector('td > strong'));
+                if (headerRow) {
+                    const headers = Array.from(headerRow.children).map(c => c.textContent.trim().toUpperCase());
+                    const foundIdx = headers.findIndex(h => h === 'PP' || h === 'PR' || h === 'PRECIP' || h === 'MM');
+                    if (foundIdx !== -1) prIndex = foundIdx;
+                }
+                
+                // Extract row data
+                rows.forEach(row => {
+                    const cells = Array.from(row.querySelectorAll('td'));
+                    if (cells.length > Math.max(0, prIndex - 2)) {
+                        const dayMatch = cells[0].textContent.trim().match(/^(\d+)$/);
+                        if (dayMatch) {
+                            const day = parseInt(dayMatch[1], 10);
+                            if (day >= 1 && day <= 31) {
+                                yearData[day] = cells[prIndex]?.textContent.trim() || '0';
+                            }
+                        }
+                    }
+                });
+                
+                return yearData;
+
+            } catch (e) {
+                // Determine if it's a network/CORS blocker error
+                if (e.name === 'TypeError' || e.message.includes('Failed to fetch')) {
+                    throw new Error('NETWORK_BLOCKED');
+                }
+                if (retries > 0) {
+                    await new Promise(r => setTimeout(r, 1500)); // Delay before retry
+                    return fetchYearData(year, retries - 1);
+                }
+                throw e;
+            }
+        }
+
+        // Orchestrator to update the UI
+        async function loadAllData() {
+            initTable();
+
+            const concurrencyLimit = 4; // Fetch multiple years simultaneously
+            let index = 0;
+
+            const processNext = async () => {
+                if (index >= years.length || proxyBlocked) return;
+                const year = years[index++];
+                
+                document.getElementById('status-text').textContent = `Scraping ${year}...`;
+
+                try {
+                    const data = await fetchYearData(year);
+                    
+                    // Inject data into the grid
+                    for (let day = 1; day <= 31; day++) {
+                        const cell = document.getElementById(`cell-${year}-${day}`);
+                        if (!cell) continue;
+                        
+                        let precip = data ? data[day] : undefined;
+                        
+                        if (precip !== undefined && precip !== null) {
+                            if (precip === '-' || precip === '0' || precip === '0.0') {
+                                cell.textContent = '0.00';
+                                cell.className += ' text-slate-400';
+                            } else {
+                                // Scraped value is typically mm. Convert to inches.
+                                let num = parseFloat(precip);
+                                if (!isNaN(num)) {
+                                    let inVal = (num * 0.0393701).toFixed(2);
+                                    cell.textContent = inVal;
+                                    
+                                    // Visual intensity coding
+                                    if (inVal > 2.0) cell.className += ' text-sky-800 font-bold bg-sky-100';
+                                    else if (inVal > 0.5) cell.className += ' text-sky-700 font-semibold';
+                                    else cell.className += ' text-sky-600';
+                                } else {
+                                    cell.textContent = precip; // Fallback string (e.g., 'T' for trace)
+                                }
+                            }
+                        } else {
+                            // Missing or failed row
+                            cell.innerHTML = '<span class="text-red-400 text-xs italic" title="No data">N/A</span>';
+                        }
+                    }
+                } catch (e) {
+                    if (e.message === 'NETWORK_BLOCKED') {
+                        proxyBlocked = true;
+                        document.getElementById('main-content').classList.add('hidden');
+                        document.getElementById('error-container').classList.remove('hidden');
+                        return;
+                    }
+                    console.error(`Error loading ${year}:`, e);
+                    for (let day = 1; day <= 31; day++) {
+                        const cell = document.getElementById(`cell-${year}-${day}`);
+                        if (cell) cell.innerHTML = '<span class="text-red-400 text-xs font-medium">Err</span>';
+                    }
+                }
+                
+                await processNext();
+            };
+
+            const workers = [];
+            for (let i = 0; i < concurrencyLimit; i++) {
+                workers.push(processNext());
+            }
+            
+            await Promise.all(workers);
+            
+            if (!proxyBlocked) {
+                const statusContainer = document.getElementById('status-container');
+                statusContainer.classList.replace('bg-sky-50', 'bg-green-50');
+                statusContainer.classList.replace('border-sky-100', 'border-green-200');
+                statusContainer.classList.replace('text-sky-700', 'text-green-700');
+                document.getElementById('status-text').textContent = 'Data Scrape Complete';
+                
+                // Convert spinner to checkmark
+                const icon = document.getElementById('status-indicator');
+                icon.classList.remove('animate-spin', 'text-sky-500');
+                icon.classList.add('text-green-600');
+                icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>';
+            }
+        }
+
+        // Start operation on mount
+        window.addEventListener('DOMContentLoaded', loadAllData);
+    </script>
+</body>
+</html>

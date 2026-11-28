@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Carnival Freedom — Deck View</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy-deep:#081826;
+    --navy-mid:#12293b;
+    --paper:#f4efe4;
+    --brass:#c9a227;
+    --brass-soft:#e8cf7c;
+    --teal:#3ee6d8;
+    --coral:#ff7a59;
+    --ink:#1c2b31;
+    --ink-soft:#5b6b70;
+    --line:rgba(244,239,228,0.14);
+    --font-display:'Oswald',"Arial Narrow",sans-serif;
+    --font-body:'IBM Plex Sans',system-ui,sans-serif;
+    --font-mono:'IBM Plex Mono',monospace;
+    --c-rest:#ffcf6b;
+    --c-fee:#ff7a59;
+    --c-bar:#3ee6d8;
+    --c-coffee:#c9a2ff;
+    --c-ent:#5aa8ff;
+    --c-act:#7dff9e;
+    --c-shop:#d9e2ec;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--navy-deep);font-family:var(--font-body);}
+  #scene{position:fixed;inset:0;touch-action:none;cursor:grab;}
+  #scene.dragging{cursor:grabbing;}
+
+  /* ---------- HUD HEADER ---------- */
+  .hud-top{
+    position:fixed;top:0;left:0;right:0;
+    padding:14px 18px 10px;
+    display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+    pointer-events:none;
+    background:linear-gradient(180deg, rgba(8,24,38,0.92), rgba(8,24,38,0));
+    z-index:10;
+  }
+  .hud-title h1{
+    font-family:var(--font-display);color:var(--paper);
+    text-transform:uppercase;letter-spacing:.04em;
+    font-size:clamp(17px,4vw,24px);margin:0;
+  }
+  .hud-title p{
+    font-family:var(--font-mono);font-size:10.5px;color:var(--brass-soft);
+    letter-spacing:.1em;text-transform:uppercase;margin:3px 0 0;
+  }
+  .hud-btns{display:flex;gap:8px;pointer-events:auto;}
+  .hud-btn{
+    font-family:var(--font-display);text-transform:uppercase;letter-spacing:.05em;
+    font-size:11px;color:var(--paper);
+    background:rgba(18,41,59,0.85);border:1px solid var(--line);
+    border-radius:8px;padding:8px 12px;cursor:pointer;
+    backdrop-filter:blur(4px);
+  }
+  .hud-btn:hover{border-color:var(--brass);color:var(--brass-soft);}
+  .hud-btn.active{background:var(--brass);color:var(--navy-deep);border-color:var(--brass);}
+  *:focus-visible{outline:2px solid var(--brass);outline-offset:2px;}
+
+  /* ---------- LEGEND ---------- */
+  .legend{
+    position:fixed;left:12px;bottom:12px;z-index:10;
+    background:rgba(18,41,59,0.88);border:1px solid var(--line);
+    border-radius:12px;padding:10px 12px;
+    backdrop-filter:blur(5px);
+    max-width:210px;
+  }
+  .legend h3{
+    font-family:var(--font-mono);font-size:9.5px;color:#9fb4bd;
+    text-transform:uppercase;letter-spacing:.12em;margin:0 0 7px;
+  }
+  .legend-bulk{display:flex;gap:6px;margin-bottom:8px;}
+  .bulk-btn{
+    flex:1;font-family:var(--font-display);text-transform:uppercase;letter-spacing:.04em;
+    font-size:10.5px;color:#d7dfe0;background:rgba(255,255,255,0.06);
+    border:1px solid var(--line);border-radius:6px;padding:5px 0;cursor:pointer;
+  }
+  .bulk-btn:hover{border-color:var(--brass);color:var(--brass-soft);}
+  .leg-item{
+    display:flex;align-items:center;gap:8px;
+    font-size:11.5px;color:#d7dfe0;
+    padding:3px 4px;border-radius:6px;cursor:pointer;user-select:none;
+  }
+  .leg-item:hover{background:rgba(255,255,255,0.06);}
+  .leg-item.off{opacity:.32;}
+  .leg-dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor;}
+
+  /* ---------- DECK FILTER ---------- */
+  .deckbar{
+    position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:10;
+    display:flex;flex-direction:column;gap:5px;
+  }
+  .deck-chip{
+    font-family:var(--font-mono);font-size:10.5px;
+    color:#9fb4bd;background:rgba(18,41,59,0.85);
+    border:1px solid var(--line);border-radius:8px;
+    width:40px;padding:6px 0;text-align:center;cursor:pointer;
+    backdrop-filter:blur(4px);
+  }
+  .deck-chip:hover{color:var(--brass-soft);border-color:var(--brass);}
+  .deck-chip.active{background:var(--brass);color:var(--navy-deep);border-color:var(--brass);font-weight:600;}
+
+  /* ---------- TOOLTIP ---------- */
+  #tooltip{
+    position:fixed;pointer-events:none;z-index:20;display:none;
+    background:rgba(8,24,38,0.94);border:1px solid var(--brass);
+    color:var(--paper);font-family:var(--font-display);
+    text-transform:uppercase;letter-spacing:.05em;font-size:12px;
+    padding:5px 10px;border-radius:6px;white-space:nowrap;
+    transform:translate(-50%,-140%);
+  }
+
+  /* ---------- INFO PANEL ---------- */
+  .panel{
+    position:fixed;z-index:15;
+    background:var(--paper);color:var(--ink);
+    box-shadow:0 12px 44px rgba(0,0,0,0.5);
+    display:flex;flex-direction:column;
+    transition:transform .28s cubic-bezier(.3,.9,.3,1);
+  }
+  @media (min-width:721px){
+    .panel{
+      top:0;right:0;bottom:0;width:min(400px,92vw);
+      transform:translateX(105%);
+      border-left:4px solid var(--brass);
+    }
+    .panel.open{transform:translateX(0);}
+  }
+  @media (max-width:720px){
+    .panel{
+      left:0;right:0;bottom:0;max-height:72vh;
+      border-radius:18px 18px 0 0;
+      transform:translateY(105%);
+      border-top:4px solid var(--brass);
+    }
+    .panel.open{transform:translateY(0);}
+  }
+  .panel-head{
+    padding:18px 20px 12px;position:relative;flex:none;
+    border-bottom:1px solid #e2d9c2;
+  }
+  .panel-close{
+    position:absolute;top:12px;right:12px;background:none;border:none;
+    font-size:20px;color:var(--ink-soft);cursor:pointer;line-height:1;padding:6px;
+  }
+  .panel-close:hover{color:var(--coral);}
+  .panel-cat{
+    display:inline-flex;align-items:center;gap:6px;
+    font-family:var(--font-mono);font-size:10px;text-transform:uppercase;
+    letter-spacing:.1em;color:var(--ink-soft);margin-bottom:5px;
+  }
+  .panel-cat .leg-dot{width:8px;height:8px;}
+  .panel-head h2{
+    font-family:var(--font-display);text-transform:uppercase;
+    font-size:22px;margin:0 0 4px;line-height:1.1;
+  }
+  .panel-coords{
+    font-family:var(--font-mono);font-size:10.5px;color:var(--ink-soft);
+    background:#ece4cf;border-radius:6px;padding:6px 9px;margin-top:8px;
+    line-height:1.6;
+  }
+  .panel-body{padding:14px 20px 24px;overflow-y:auto;flex:1;font-size:13.5px;line-height:1.55;}
+  .panel-body .caveat{
+    background:#fff8e6;border-left:4px solid var(--brass);
+    padding:8px 12px;font-size:12.5px;border-radius:0 8px 8px 0;
+    margin:12px 0;color:#5a4a12;
+  }
+  .findings-head{
+    font-family:var(--font-display);text-transform:uppercase;
+    letter-spacing:.05em;font-size:13px;color:var(--ink);
+    margin:18px 0 8px;padding-top:14px;border-top:2px solid var(--brass);
+  }
+  .find-card{
+    border:1px solid #e2d9c2;border-radius:10px;
+    padding:10px 12px;margin-bottom:9px;cursor:pointer;
+    transition:border-color .15s ease;
+  }
+  .find-card:hover{border-color:var(--brass);}
+  .find-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .find-name{font-weight:600;font-size:13.5px;}
+  .find-rank{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-soft);flex:none;}
+  .flag{
+    display:inline-block;font-family:var(--font-display);font-size:10px;
+    letter-spacing:.06em;text-transform:uppercase;font-weight:600;
+    padding:3px 9px;border-radius:4px;margin-top:6px;
+  }
+  .flag--top{background:var(--brass-soft);color:var(--navy-deep);}
+  .flag--strong{background:#2f8f8a;color:var(--paper);}
+  .flag--worth{background:#a9d3cf;color:var(--navy-deep);}
+  .flag--mixed{background:repeating-linear-gradient(135deg,#c94f38 0 6px,#f2b7a6 6px 12px);color:#fff;}
+  .flag--unconfirmed{background:transparent;border:1.5px dashed var(--ink-soft);color:var(--ink-soft);}
+  .flag--skip{background:#c94f38;color:#fff;}
+  .find-detail{display:none;margin-top:9px;font-size:12.5px;}
+  .find-card.open .find-detail{display:block;}
+  .find-detail .quote{
+    border-left:3px solid #2f8f8a;padding:4px 0 4px 11px;margin:8px 0;line-height:1.5;
+  }
+  .find-detail .src{display:block;font-family:var(--font-mono);font-size:10px;color:var(--ink-soft);margin-top:2px;}
+  .no-findings{font-size:12.5px;color:var(--ink-soft);font-style:italic;margin-top:14px;}
+
+  /* ---------- COORDS TABLE OVERLAY ---------- */
+  .coords-overlay{
+    position:fixed;inset:0;z-index:30;display:none;
+    background:rgba(8,24,38,0.7);
+    align-items:center;justify-content:center;padding:18px;
+  }
+  .coords-overlay.open{display:flex;}
+  .coords-card{
+    background:var(--paper);border-radius:14px;max-width:760px;width:100%;
+    max-height:84vh;display:flex;flex-direction:column;overflow:hidden;
+    box-shadow:0 20px 60px rgba(0,0,0,0.5);
+  }
+  .coords-card header{
+    padding:16px 20px 10px;border-bottom:1px solid #e2d9c2;position:relative;flex:none;
+  }
+  .coords-card h2{font-family:var(--font-display);text-transform:uppercase;font-size:19px;margin:0;color:var(--ink);}
+  .coords-card p{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-soft);margin:5px 0 0;line-height:1.6;}
+  .coords-scroll{overflow:auto;flex:1;}
+  table.coords{width:100%;border-collapse:collapse;font-size:12px;min-width:560px;}
+  table.coords th{
+    position:sticky;top:0;background:var(--paper);
+    font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;
+    letter-spacing:.08em;color:var(--ink-soft);text-align:left;
+    padding:8px 12px;border-bottom:1px solid #e2d9c2;
+  }
+  table.coords td{padding:7px 12px;border-bottom:1px solid #efe8d5;color:var(--ink);}
+  table.coords td.num{font-family:var(--font-mono);font-size:11px;text-align:right;}
+
+  /* ---------- FULL MENU MODAL ---------- */
+  .btn-fullmenu{
+    display:block;width:100%;margin-top:18px;
+    font-family:var(--font-display);text-transform:uppercase;letter-spacing:.05em;
+    font-size:13px;background:var(--navy-deep);color:var(--paper);
+    border:none;border-radius:8px;padding:11px 14px;cursor:pointer;
+  }
+  .btn-fullmenu:hover{background:#1d5a57;}
+  .menu-card{max-width:640px;}
+  .menu-card header{overflow-y:auto;flex:1;padding:20px 22px 26px;}
+  .menu-card .modal-eyebrow{font-family:var(--font-mono);font-size:11px;color:#2f8f8a;text-transform:uppercase;letter-spacing:.08em;margin:0 0 4px;}
+  .menu-card h2{font-size:24px;margin-bottom:6px;}
+  .menu-card .menu-source{font-style:italic;margin-bottom:10px;}
+  .menu-legend{
+    display:flex;align-items:center;gap:7px;font-family:var(--font-body)!important;
+    font-style:normal!important;font-size:12px!important;color:var(--ink-soft)!important;
+    background:#fff8e6;border-radius:6px;padding:7px 10px;margin-bottom:6px;
+  }
+  .rec-dot{width:9px;height:9px;border-radius:50%;background:var(--brass);flex:none;box-shadow:0 0 6px var(--brass);}
+  .menu-section{margin-top:18px;}
+  .menu-section h3{
+    font-family:var(--font-display);text-transform:uppercase;font-size:13.5px;
+    letter-spacing:.04em;color:var(--ink);margin:0 0 8px;padding-bottom:6px;
+    border-bottom:2px solid var(--brass);
+  }
+  .menu-items{display:flex;flex-direction:column;gap:8px;}
+  .menu-item{
+    border:1px solid #e2d9c2;border-radius:8px;padding:8px 12px;font-size:13px;
+  }
+  .menu-item.recommended{border-color:var(--brass);background:#fffaf0;}
+  .menu-item-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+  .menu-item-name{font-weight:600;color:var(--ink);}
+  .menu-flag{font-size:9.5px;padding:2px 8px;}
+  .menu-item-desc{color:var(--ink-soft);margin-top:3px;line-height:1.4;}
+  .menu-item-why{color:#8a6d1f;font-size:12px;margin-top:5px;line-height:1.4;}
+
+  .hint{
+    position:fixed;bottom:12px;right:12px;z-index:9;
+    font-family:var(--font-mono);font-size:9.5px;color:#7e93a0;
+    text-align:right;line-height:1.7;pointer-events:none;
+  }
+  @media (max-width:720px){
+    .legend{max-width:170px;padding:8px 10px;}
+    .leg-item{font-size:10.5px;}
+    .hint{display:none;}
+    .deckbar{right:8px;}
+    .deck-chip{width:34px;font-size:9.5px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="scene"></div>
+
+<div class="hud-top">
+  <div class="hud-title">
+    <h1>Carnival Freedom · Deck View</h1>
+    <p>Every venue, pinned &amp; ranked · drag to orbit · pinch or scroll to zoom</p>
+  </div>
+  <div class="hud-btns">
+    <button class="hud-btn" id="btnCoords" type="button">XYZ Table</button>
+    <button class="hud-btn" id="btnWireframe" type="button">Wireframe</button>
+    <button class="hud-btn" id="btnReset" type="button">Reset View</button>
+  </div>
+</div>
+
+<div class="legend" id="legend">
+  <h3>Filter by type</h3>
+</div>
+
+<div class="deckbar" id="deckbar"></div>
+
+<div id="tooltip"></div>
+
+<aside class="panel" id="panel">
+  <div class="panel-head">
+    <button class="panel-close" id="panelClose" aria-label="Close">✕</button>
+    <div id="panelHead"></div>
+  </div>
+  <div class="panel-body" id="panelBody"></div>
+</aside>
+
+<div class="coords-overlay" id="coordsOverlay">
+  <div class="coords-card">
+    <header>
+      <button class="panel-close" id="coordsClose" aria-label="Close">✕</button>
+      <h2>Venue Coordinate Manifest</h2>
+      <p>Origin: midship on the centerline at the waterline · +X toward bow · +Y up · +Z toward starboard · meters<br>LOA ≈ 290 m · beam ≈ 35.5 m · deck height ≈ 3.0 m · positions read from the deck plan, accurate to a few meters</p>
+    </header>
+    <div class="coords-scroll">
+      <table class="coords" id="coordsTable">
+        <thead><tr><th>Venue</th><th>Type</th><th>Deck</th><th>X (m)</th><th>Y (m)</th><th>Z (m)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="coords-overlay" id="menuModalOverlay">
+  <div class="coords-card menu-card">
+    <header>
+      <button class="panel-close" id="menuModalClose" aria-label="Close">✕</button>
+      <div id="menuModalContent"></div>
+    </header>
+  </div>
+</div>
+
+<div class="hint">
+  drag · rotate&nbsp;&nbsp;|&nbsp;&nbsp;shift-drag / right-drag · pan<br>
+  scroll / pinch · zoom&nbsp;&nbsp;|&nbsp;&nbsp;click a glow · details<br>
+  Wireframe button · see through the hull
+</div>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =========================================================
+   DATA — food findings (from the three aggregated reports)
+   ========================================================= */
+const FOOD = [
+{id:1,title:"Breakfast Burrito & Huevos Rancheros",score:98,flag:"top",flagLabel:"Top find",
+ summary:"The strongest cross-report finding on the ship — most passengers assume this counter is lunch-only, so breakfast comes with short or no lines.",
+ quotes:[{s:"Ang Sarap (blog)",t:"Calls the breakfast burrito a standout and the morning menu an underrated gem with short lines."},
+         {s:"Cruise Radio",t:"Says the breakfast here is usually better than most others onboard, piled with watermelon salsa."},
+         {s:"shinecruise guide",t:"Reports some cruisers call the breakfast burrito the best meal of their whole trip."}]},
+{id:2,title:"Fish Tacos (lunch)",score:25,flag:"unconfirmed",flagLabel:"Unconfirmed",
+ summary:"Flagged by only one research pass, with no checkable source — the others treated lunch tacos here as consensus, not a hidden find.",
+ quotes:[{s:"Third research pass (uncited)",t:"Described only as a longstanding personal favorite, no named source."}]},
+{id:3,title:"Lobster Roll",score:60,flag:"mixed",flagLabel:"Mixed reviews",
+ summary:"$18 + 20% service. The clearest genuine split in the dataset: repeat-visit raves versus 'sparse, on a plain bun' pans.",
+ quotes:[{s:"I Run For Wine (blog)",t:"Would have ordered one daily if not for swimsuit season."},
+         {s:"Cruise Radio",t:"A personal favorite, visited more than once per cruise."},
+         {s:"UponArriving (blog)",t:"A lobster-roll enthusiast says reality fell far short — recommends skipping."}]},
+{id:4,title:"Clam Chowder Bread Bowl",score:55,flag:"strong",flagLabel:"Strong signal",
+ summary:"$5 + 20% service. Consistently liked with zero negative counter-signal — the low-risk pick at this counter.",
+ quotes:[{s:"Cruise Radio",t:"Ordered on repeat visits as a reliable go-to."}]},
+{id:5,title:"Grilled Reuben",score:58,flag:"strong",flagLabel:"Strong signal",
+ summary:"A genuine sleeper — most Deli chatter online is about the pizza line next door. Ask for double bacon.",
+ quotes:[{s:"shinecruise guide",t:"A personal favorite: perfectly grilled with lots of flavor."}]},
+{id:6,title:"Arugula-Tomato-Mozzarella Ciabatta",score:40,flag:"worth",flagLabel:"Worth trying",
+ summary:"Praised for its free, fresh arugula. Attributed to a named outlet in one report; not independently re-checked.",
+ quotes:[{s:"Cited to a Cruise Critic editor review",t:"Described as a gem for a quick bite."}]},
+{id:7,title:"Deli Fries",score:35,flag:"worth",flagLabel:"Worth trying",
+ summary:"One reviewer rated these above Guy's Burger Joint's fries. Worth a side-by-side test.",
+ quotes:[{s:"Gallivanting Souls (blog)",t:"Much better than the fries at Guy's Burgers."}]},
+{id:8,title:"Turkey & Swiss Pretzel Bun",score:5,flag:"skip",flagLabel:"Skip this",
+ summary:"The one clearly negative Deli finding — order something else.",
+ quotes:[{s:"Gallivanting Souls (blog)",t:"Pretzel bun overly thick, turkey nondescript, sandwich lacking flavor overall."}]},
+{id:9,title:"Handmade Pizza (daytime)",score:38,flag:"worth",flagLabel:"Worth trying",
+ summary:"Real love for the fresh daytime pie — but the handmade late-night version is permanently gone (pre-made deep dish after midnight).",
+ quotes:[{s:"TikTok cruiser",t:"Will wait an hour because they love Pizza Pirate."},
+         {s:"Cruise Hive / John Heald",t:"The midnight switch to pre-made deep dish is confirmed permanent."}]},
+{id:10,title:"Made-to-Order Wok Bowl (legacy format)",score:22,flag:"unconfirmed",flagLabel:"Unconfirmed",
+ summary:"The praise attaches to the old build-your-own format; Carnival has been shifting ships to pre-made bowls. Ask onboard which version Freedom currently runs.",
+ quotes:[{s:"Dana Vento (blog, old format)",t:"Easy to miss — go hungry and you won't be disappointed."},
+         {s:"Cruise Critic forum (2025)",t:"Newer format on a sister ship called 90% noodles, little protein or veg."}]},
+{id:11,title:"Fried Chicken Sandwich",score:42,flag:"mixed",flagLabel:"Mixed reviews",
+ summary:"Genuinely split: 'delicious, hopefully it stays' versus cold and over-breaded. Fryer-fresh timing seems to decide it.",
+ quotes:[{s:"Fox News passenger roundup",t:"One guest: over cooked and dry."},
+         {s:"Cruise Hive",t:"Lines are generally non-existent or very short for guests who know it exists."}]},
+{id:12,title:"Lox & Breakfast Bagel",score:33,flag:"worth",flagLabel:"Worth trying",
+ summary:"Confirmed fleet-wide as of 2026 — a fresher alternative to buffet eggs. The specific praise quote is unverified.",
+ quotes:[{s:"Third research pass (uncited)",t:"Praised for avoiding heat-lamp staleness of buffet eggs and lox."}]},
+{id:13,title:"Cowboy Steak / Ribeye",score:20,flag:"unconfirmed",flagLabel:"Unconfirmed",
+ summary:"Described as a sharp split — 'best steak of my life' vs. a fatty cut — but no checkable source. $48 cover for the venue.",
+ quotes:[{s:"Third research pass (uncited)",t:"One glowing review, one disappointed by heavy fat banding."}]},
+{id:14,title:"Mushroom Risotto",score:15,flag:"unconfirmed",flagLabel:"Unconfirmed",
+ summary:"A single uncorroborated mention calling the risotto a standout side.",
+ quotes:[{s:"Third research pass (uncited)",t:"Singled out with enthusiasm amid standard protein reviews."}]},
+{id:15,title:"Sea Day Brunch — Voyage Burger / Eggs Benedict",score:18,flag:"unconfirmed",flagLabel:"Unconfirmed",
+ summary:"Unverified claim that brunch is cooked fresh to order (~20-min waits), traded against slow table service.",
+ quotes:[{s:"Third research pass (uncited)",t:"20-minute cook time read as fresh preparation; staff pacing called inefficient."}]},
+{id:16,title:"Afternoon Tea",score:12,flag:"unconfirmed",flagLabel:"Unconfirmed",
+ summary:"Unverified: sea-day afternoon tea described as a quiet, uncrowded break from the pool deck.",
+ quotes:[{s:"Third research pass (uncited)",t:"Called a personal hidden gem, poorly advertised in the daily planner."}]},
+{id:17,title:"Pre-Breakfast Coffee & Croissant",score:15,flag:"unconfirmed",flagLabel:"Unconfirmed",
+ summary:"Unverified tip: early continental room service is free — enjoy it on the balcony before the buffet crowds.",
+ quotes:[{s:"Third research pass (uncited)",t:"Recommended as a morning ritual that bypasses the Lido frenzy."}]},
+{id:18,title:"Espresso Line Arbitrage",score:8,flag:"unconfirmed",flagLabel:"Unconfirmed",
+ summary:"One report claimed a quieter second coffee counter with the same menu. Follow-up checking found the pattern is real on other ships, but Carnival's own venue list shows Freedom with only the one JavaBlue Cafe — treat as doubtful here.",
+ quotes:[{s:"Third research pass (uncited)",t:"Claimed 20-minute waits at the main counter vs. minutes at a second one."},
+         {s:"Carnival venue listing",t:"Freedom appears only in the JavaBlue group, not among ships with a second Promenade coffee bar."}]},
+{id:19,title:"Lemon Meringue Cupcake",score:12,flag:"unconfirmed",flagLabel:"Unconfirmed",
+ summary:"Unverified single mention praising this cupcake as notably moist, unlike a drier chocolate option.",
+ quotes:[{s:"Third research pass (uncited)",t:"Contrasted with a double chocolate cupcake described as dry."}]},
+{id:20,title:"Bang Bang Bonsai Roll",score:15,flag:"unconfirmed",flagLabel:"Unconfirmed",
+ summary:"Unverified: called tasty, with complaints about mandatory gratuities and pricing vs. land restaurants.",
+ quotes:[{s:"Third research pass (uncited)",t:"Praised as tasty, caveated on cost and required gratuity."}]}
+];
+const FOOD_BY_ID = Object.fromEntries(FOOD.map(f=>[f.id,f]));
+
+/* =========================================================
+   DATA — venues. Positions read off the deck plan.
+   xf: -1 stern → +1 bow · zf: -1 port → +1 starboard
+   ========================================================= */
+const CATS = {
+  rest:  {label:"Included dining",   color:0xffcf6b, css:"var(--c-rest)"},
+  fee:   {label:"Specialty dining",  color:0xff7a59, css:"var(--c-fee)"},
+  bar:   {label:"Bars & lounges",    color:0x3ee6d8, css:"var(--c-bar)"},
+  coffee:{label:"Coffee & sweets",   color:0xc9a2ff, css:"var(--c-coffee)"},
+  ent:   {label:"Entertainment",     color:0x5aa8ff, css:"var(--c-ent)"},
+  act:   {label:"Pools & wellness",  color:0x7dff9e, css:"var(--c-act)"},
+  shop:  {label:"Shops & services",  color:0xd9e2ec, css:"var(--c-shop)"}
+};
+
+const VENUES = [
+/* ---- Deck 3 · Lobby ---- */
+{name:"Victoriana Lounge", cat:"ent", deck:3, xf:0.62, zf:0,
+ desc:"The main show theater, spanning Decks 3–5 forward. Production shows, game shows, and headline entertainment.", finds:[]},
+{name:"Freedom Atrium & Lobby Bar", cat:"bar", deck:3, xf:0.18, zf:0,
+ desc:"The nine-deck glass atrium at the heart of the ship, with the lobby bar at its base — live music most evenings.", finds:[]},
+{name:"Guest Services", cat:"shop", deck:3, xf:0.13, zf:-0.2,
+ desc:"Front desk for the whole ship — account questions, lost cards, and the place to confirm venue hours in the Hub app.", finds:[]},
+{name:"Chic Dining Room", cat:"rest", deck:3, xf:-0.25, zf:0, menuKey:"mdr",
+ desc:"The midship main dining room, spanning Decks 3–4. Hosts Sea Day Brunch and afternoon tea on sea days.", finds:[15,16]},
+{name:"Posh Dining Room", cat:"rest", deck:3, xf:-0.8, zf:0, menuKey:"mdr",
+ desc:"The aft main dining room, spanning Decks 3–4, with stern-facing views. Same menus as Chic.", finds:[15,16]},
+/* ---- Deck 4 · Atlantic ---- */
+{name:"Photo Gallery", cat:"shop", deck:4, xf:0.3, zf:0.15,
+ desc:"Portrait and candid photo displays plus the camera shop.", finds:[]},
+{name:"Video Arcade & Circle 'C'", cat:"ent", deck:4, xf:-0.05, zf:-0.18,
+ desc:"Arcade games and the hangout space for 12–14s.", finds:[]},
+/* ---- Deck 5 · Promenade ---- */
+{name:"JavaBlue Cafe", cat:"coffee", deck:5, xf:0.42, zf:0.12, menuKey:"javablue",
+ desc:"The ship's specialty coffee bar — espresso drinks, milkshakes, and a pastry case with for-fee cupcakes and treats. Expect the longest lines mid-morning.", finds:[19,18]},
+{name:"Babylon Casino", cat:"ent", deck:5, xf:0.28, zf:0,
+ desc:"The full casino floor — slots, tables, and the casino bar — anchoring the forward promenade.", finds:[]},
+{name:"The Fun Shops", cat:"shop", deck:5, xf:0.13, zf:0.15,
+ desc:"Duty-free retail row: liquor, jewelry, logo gear, and sundries.", finds:[]},
+{name:"Cherry On Top", cat:"coffee", deck:5, xf:0.1, zf:-0.15, menuKey:"cherryontop",
+ desc:"The candy-and-more store — bulk sweets, gifts, and celebration packages.", finds:[]},
+{name:"Taste Bar", cat:"bar", deck:5, xf:0.02, zf:0.08,
+ desc:"Small atrium-side bar that periodically runs appetizer tastings previewing specialty venues. No qualifying food finding surfaced in any report.", finds:[]},
+{name:"EA Sports Bar (Skybox)", cat:"bar", deck:5, xf:-0.1, zf:0.16, menuKey:"sportsbar",
+ desc:"The sports bar added in the 2022 refit — wall-to-wall screens. Drinks-focused; no food finding surfaced.", finds:[]},
+{name:"RedFrog Pub", cat:"bar", deck:5, xf:-0.2, zf:-0.16, menuKey:"redfrogpub",
+ desc:"Caribbean-themed pub. Note: on Freedom this location does not serve food (no galley), unlike sister ships — any 'RedFrog food' tips you read apply elsewhere.", finds:[]},
+{name:"Scott's Piano Bar", cat:"bar", deck:5, xf:-0.33, zf:0.14,
+ desc:"The late-night singalong piano bar.", finds:[]},
+{name:"Alchemy Bar", cat:"bar", deck:6, xf:-0.5, zf:0.06, menuKey:"alchemy",
+ desc:"The vintage-apothecary cocktail bar, aft on the Upper Deck promenade near the nightclub — mixologists in lab coats, a menu styled like a prescription pad.", finds:[]},
+{name:"Heroes Tribute Bar & Lounge", cat:"bar", deck:5, xf:-0.46, zf:0,
+ desc:"Military-tribute lounge added in the 2022 refit — the first of its kind in the fleet.", finds:[]},
+{name:"Habana Bar", cat:"bar", deck:5, xf:-0.6, zf:-0.12,
+ desc:"Cuban-themed lounge on the aft promenade. Listed in the research prompt; no food finding surfaced.", finds:[]},
+{name:"Punchliner Comedy Club", cat:"ent", deck:5, xf:-0.68, zf:0.1,
+ desc:"Nightly stand-up, family-friendly early and adults-only late.", finds:[]},
+/* ---- Deck 9 · Lido ---- */
+{name:"Tivoli Pool (main pool)", cat:"act", deck:9, xf:0.08, zf:0,
+ desc:"The main midship pool under the retractable dome area, flanked by the ship's busiest counters and bars.", finds:[]},
+{name:"RedFrog Rum Bar", cat:"bar", deck:9, xf:0.16, zf:-0.5, menuKey:"redfrogrum",
+ desc:"Poolside rum bar on the main pool deck.", finds:[]},
+{name:"BlueIguana Tequila Bar", cat:"bar", deck:9, xf:0.16, zf:0.5, menuKey:"blueiguanatequila",
+ desc:"Poolside bar opposite RedFrog Rum Bar. (Mocktail-friendly: both poolside bars will make zero-proof versions of most menu drinks.)", finds:[]},
+{name:"Guy's Burger Joint", cat:"rest", deck:9, xf:0.02, zf:-0.55, menuKey:"guys",
+ desc:"The famous free burger counter. Deliberately excluded from hidden-gem findings — it's the definition of consensus.", finds:[]},
+{name:"BlueIguana Cantina", cat:"rest", deck:9, xf:0.02, zf:0.55, menuKey:"blueiguana",
+ desc:"Free Mexican counter, poolside. Everyone knows it for lunch — the finding that matters here is breakfast.", finds:[1,2]},
+{name:"Freedom Restaurant (Lido Marketplace)", cat:"rest", deck:9, xf:-0.3, zf:0,
+ desc:"The main buffet, mid-aft on Lido: Comfort Kitchen, Chef's Choice, salad bar, Sweet Spot desserts, and 24/7 soft-serve. Reports found no hidden-gem signal in the general buffet itself — the gems are its named stations, pinned separately.", finds:[]},
+{name:"Mongolian Wok", cat:"rest", deck:9, xf:-0.26, zf:0.3, menuKey:"mongolianwok",
+ desc:"Lunch wok station inside the Marketplace.", finds:[10]},
+{name:"Carnival Deli", cat:"rest", deck:9, xf:-0.34, zf:-0.3, menuKey:"deli",
+ desc:"Pressed-sandwich counter inside the Marketplace, open through late night.", finds:[5,6,7,8]},
+{name:"Swirls Soft-Serve", cat:"coffee", deck:9, xf:-0.3, zf:0.15, menuKey:"swirls",
+ desc:"24/7 self-serve soft-serve and frozen yogurt. No milkshakes here — that's JavaBlue. Popular DIY hack: crushed buffet cookies on a cone.", finds:[]},
+{name:"Pizza Pirate", cat:"rest", deck:9, xf:-0.5, zf:-0.2, menuKey:"pizzapirate",
+ desc:"Handmade pizza counter, open 9am–midnight. After midnight it's pre-made deep dish at the buffet — permanently, per Carnival.", finds:[9]},
+{name:"Bagels @ Sea", cat:"coffee", deck:9, xf:-0.52, zf:-0.08, menuKey:"bagels",
+ desc:"Morning pop-up in the Pizza Pirate space — fresh bagels, spreads, and lox. Fleet-wide as of 2026. Lines longest on embarkation day, shortest late in the cruise.", finds:[12]},
+{name:"Seafood Shack", cat:"fee", deck:9, xf:-0.64, zf:0.15, menuKey:"seafoodshack",
+ desc:"À-la-carte New England seafood counter added in the 2022 refit, near the aft pool. Open sea-day lunch and dinner to 10pm; 20% service charge on everything.", finds:[3,4]},
+{name:"Bonsai Sushi Express", cat:"fee", deck:9, xf:-0.64, zf:-0.15, menuKey:"bonsai",
+ desc:"Grab-and-go sushi counter added in the 2022 refit (Express format — no cocktail bar on Freedom).", finds:[20]},
+{name:"Tides Pool & Tides Bar", cat:"act", deck:9, xf:-0.82, zf:0,
+ desc:"The quieter aft pool and its bar, overlooking the wake.", finds:[]},
+/* ---- Deck 10 · Panorama ---- */
+{name:"Ol' Fashioned BBQ / Chicken, Waffles & Waves", cat:"rest", deck:10, xf:-0.44, zf:0, menuKey:"bbq",
+ desc:"The free lunch venue on Deck 10 aft, above the buffet. Historically Ol' Fashioned BBQ; the Chicken, Waffles & Waves test concept appeared here on Conquest-class ships in spring 2026, but the latest tracking doesn't list Freedom — check the Hub app onboard.", finds:[11]},
+{name:"Sun King Steakhouse", cat:"fee", deck:10, xf:-0.06, zf:0, menuKey:"steakhouse",
+ desc:"The $48-cover steakhouse, high midship near the funnel. Same fleet-wide menu as Fahrenheit 555 on newer ships.", finds:[13,14]},
+{name:"Camp Ocean", cat:"act", deck:10, xf:0.55, zf:0,
+ desc:"The kids' club (ages 2–11), forward.", finds:[]},
+/* ---- Deck 11 · Spa ---- */
+{name:"Carnival Spa & Fitness Center", cat:"act", deck:11, xf:0.68, zf:0,
+ desc:"Full-service spa, thermal suite, salon, and the forward-facing gym.", finds:[]},
+/* ---- Deck 12 · Sky ---- */
+{name:"Serenity Adult Retreat", cat:"act", deck:12, xf:0.45, zf:0,
+ desc:"The adults-only deck — loungers, clamshells, hot tubs, and its own bar in season.", finds:[]},
+{name:"Mini Golf", cat:"act", deck:12, xf:-0.2, zf:0,
+ desc:"The topside mini golf course.", finds:[]},
+/* ---- Sun Deck ---- */
+{name:"WaterWorks", cat:"act", deck:14, xf:0.05, zf:0,
+ desc:"The waterslide park crowning the ship — Twister slide and splash zone.", finds:[]},
+/* ---- Ship-wide ---- */
+{name:"Room Service (ship-wide)", cat:"shop", deck:7, xf:0.3, zf:0, menuKey:"roomservice",
+ desc:"Delivered to any stateroom. The continental breakfast menu (6–10am) is free; daytime and late-night menus carry charges.", finds:[17]}
+];
+
+/* =========================================================
+   FULL MENUS — aggregated from Carnival's own PDF menus where
+   available, cross-checked against cruise-blog transcriptions
+   where Carnival only publishes image-based menus. Items that
+   match a food finding above carry a findId link so they can be
+   highlighted in the full-menu view.
+   ========================================================= */
+const MENUS = {
+  guys:{ title:"Guy's Burger Joint", sourceNote:"Official Carnival PDF menu (COM_GBJ_0126).", sections:[
+    {h:"Burgers — served with hand-cut fries, Guy's Signature Seasoning", items:[
+      {n:"Plain Jane", d:"80/20 ground chuck on a grilled roll, with or without Super Melty Cheese (S.M.C.)"},
+      {n:"Straight Up", d:"S.M.C., lettuce/tomato/onion/pickle, and donkey sauce"},
+      {n:"The Ringer", d:"Straight Up plus Bourbon Brown Sugar BBQ sauce and a crispy Rojo onion ring"},
+      {n:"Chilius Maximus", d:"No L.T.O.P. — S.M.C., Rojo ring, donkey sauce, topped with chili"},
+      {n:"Pig Patty", d:"Straight Up topped with a second patty made of crispy bacon"},
+      {n:"Veggie Burger", d:"Off-menu — available on request, ask for with or without cheese"}
+    ]}
+  ]},
+  blueiguana:{ title:"BlueIguana Cantina", sourceNote:"Official Carnival PDFs (COM_BIC_0126) — breakfast & lunch.", sections:[
+    {h:"Breakfast — build your burrito", items:[
+      {n:"Breakfast Burrito & Huevos Rancheros", d:"Wheat or jalapeño tortilla; Mexican-style scrambled eggs or eggs with chicken sausage & ham; hash browns, Monterey Jack, onion, lettuce, tomato; roasted tomato salsa, pico de gallo, crema fresca, tomatillo salsa", findId:1},
+      {n:"Arepas", d:"Available at the breakfast counter"}
+    ]},
+    {h:"Lunch tacos & burritos", items:[
+      {n:"Tacos", d:"Chipotle rubbed chicken, ancho roast pork, or seasoned battered fish, build-your-own toppings", findId:2},
+      {n:"Burritos", d:"Chicken, beef, or shrimp; guacamole, crema fresca, Monterey Jack, tomatillos, salsa roja, roasted tomato salsa, pico de gallo, refried beans, cilantro-lime rice, lettuce, roasted corn, sautéed onion, charred peppers, black beans, tomato"},
+      {n:"Salsa Bar", d:"Roasted tomato, pico de gallo, salsa roja, arbol chili, habanero — build your own heat level"}
+    ]}
+  ]},
+  deli:{ title:"Carnival Deli", sourceNote:"Official Carnival PDF menu (COM_DELI_0125).", sections:[
+    {h:"Cold sandwiches", items:[
+      {n:"Tomato & Mozzarella", d:"Arugula, roasted pepper, on focaccia", findId:6},
+      {n:"Classic Chicken Salad", d:"Roast chicken, lettuce, tomato, mayo on rye"},
+      {n:"Tuna", d:"Tuna, celery, mayo, tomato, iceberg lettuce on rye"},
+      {n:"BLT", d:"Pork bacon, tomato, iceberg lettuce on toast"},
+      {n:"Turkey & Swiss", d:"Lettuce, tomato, mayo on pretzel bun", findId:8},
+      {n:"Southwest Chicken Wrap", d:"Bacon, cheddar, lettuce, tomato, chipotle ranch"}
+    ]},
+    {h:"Hot sandwiches", items:[
+      {n:"Buffalo Chicken", d:"Fried chicken, buffalo sauce on egg bun"},
+      {n:"Meatball", d:"Marinara, ricotta, Parmesan cream on tomato focaccia"},
+      {n:"Grilled Ham & Cheese", d:"Shaved ham, cheddar, mustard on rustic panini"},
+      {n:"Reuben", d:"Corned beef, sauerkraut, Swiss cheese on rye", findId:5},
+      {n:"Cuban Mixto", d:"Roast pork, ham, pickles, yellow mustard, Swiss"},
+      {n:"Steak & Cheese", d:"Cheese, onion, peppers, horseradish sauce on hoagie roll"},
+      {n:"Hot Dog", d:"All-beef hot dog, chili, sauerkraut, onions"},
+      {n:"Veggie Burger", d:"Lettuce, tomato, pickle on bun"}
+    ]},
+    {h:"Sides", items:[{n:"Fries", d:"", findId:7},{n:"Cole Slaw", d:""}]}
+  ]},
+  seafoodshack:{ title:"Seafood Shack", sourceNote:"Official Carnival PDF menu (COM_SS_0126). À la carte, 20% service charge on everything.", sections:[
+    {h:"Fried baskets", items:[
+      {n:"Fried Buffalo Shrimp", d:""},{n:"Fried Clam Strips", d:""},{n:"Fried Calamari", d:""},
+      {n:"Fried Shrimp & Clam Strip Combo", d:""}, {n:"Fried Seafood Platter", d:"Fish, shrimp, clams, calamari & fries"}
+    ]},
+    {h:"Signature plates", items:[
+      {n:"Lobster Roll", d:"$18", findId:3},
+      {n:"New England Clam Chowda", d:"$5", findId:4},
+      {n:"Crab Cake", d:"Single or double"},
+      {n:"Fish and Chips", d:""}
+    ]},
+    {h:"Market price, by the pound / each", items:[
+      {n:"Steamed Lobster", d:"By the pound"},{n:"Snow Crab", d:"By the pound"},
+      {n:"Steamed Peel-and-Eat Shrimp", d:"By the pound"},{n:"Oyster", d:"By each"}
+    ]}
+  ]},
+  bonsai:{ title:"Bonsai Sushi Express", sourceNote:"Official Carnival PDF menu.", sections:[
+    {h:"Rolls & bento", items:[
+      {n:"California Roll", d:"Crab, avocado, cucumber, sesame, tobiko mayo"},
+      {n:"Spicy Tuna Roll", d:"Spicy tuna, tempura flakes, asparagus, tobiko, potato straws, spicy mayo"},
+      {n:"Bang Bang Bonsai Roll", d:"Salmon, cucumber, spicy tobiko, crab, shrimp, wasabi mustard", findId:20},
+      {n:"Tempura Roll", d:"Fried shrimp, cucumber, tenka, yuzu mayo, avocado, bonsai sauce"},
+      {n:"Bento Box", d:"Side salad, California roll, 3 pcs sushi (tuna, salmon, shrimp)"},
+      {n:"Ship for 2", d:"Side salad, Bang Bang Bonsai roll, California roll, 6 pcs sushi"}
+    ]}
+  ]},
+  pizzapirate:{ title:"Pizza Pirate", sourceNote:"Official Carnival PDF menu (COM_PPM_0126). Daytime handmade 9am–midnight; late night is pre-made deep dish at the buffet.", sections:[
+    {h:"Pizzas — hand-tossed, made to order", items:[
+      {n:"Margherita", d:"Pomodoro, basil, fresh mozzarella"},
+      {n:"Funghi", d:"Pomodoro, mushroom, fresh mozzarella"},
+      {n:"Pepperoni", d:"Pomodoro, fresh mozzarella", findId:9},
+      {n:"Quattro Formaggi", d:"Roasted garlic, gorgonzola, provolone, Parmesan, fresh mozzarella"},
+      {n:"Prosciutto", d:"Roasted garlic, rucola, fresh mozzarella"},
+      {n:"Caesar Salad", d:"Freshly tossed, on request"}
+    ]}
+  ]},
+  mongolianwok:{ title:"Mongolian Wok", sourceNote:"No fixed printed menu — build-your-own station. List reconstructed from Carnival's own venue description plus cruiser accounts.", sections:[
+    {h:"Build your bowl", items:[
+      {n:"Step 1 — Noodles & veggies", d:"Lo mein, rice noodles, ramen, glass noodles; broccoli, carrots, black beans, cabbage", findId:10},
+      {n:"Step 2 — Protein", d:"Chicken, beef, shrimp, or mussels (varies by day)"},
+      {n:"Step 3 — Sauce", d:"Szechuan, Thai barbecue, black bean, and rotating options"}
+    ]}
+  ]},
+  bbq:{ title:"Ol' Fashioned BBQ", sourceNote:"Official Carnival PDF menu. (See Chicken, Waffles & Waves caveat on the map pin — confirm which concept is running on your sailing.)", sections:[
+    {h:"Smoked meats", items:[
+      {n:"Pork Butt", d:"Bone-in, dry-rubbed, slow braised and pulled"},
+      {n:"Chicken", d:"Dry rubbed and grilled", findId:11},
+      {n:"Smoked Beef", d:"Cooked low and slow, then sliced"}
+    ]},
+    {h:"Sides & sauces", items:[
+      {n:"Mac N' Cheese", d:""},{n:"Potato Salad", d:""},{n:"Scratch-Made Slaw", d:""},
+      {n:"Molasses Baked Beans", d:"Slightly smoky, with bacon and burnt ends"},{n:"Soft Bun", d:""},
+      {n:"Sauces", d:"Brown Sugar, Kansas City, Spicy Sriracha BBQ"}
+    ]}
+  ]},
+  steakhouse:{ title:"Sun King Steakhouse", sourceNote:"Official Carnival PDF menu (COM_STKH_0125). $48 cover.", sections:[
+    {h:"Starters", items:[
+      {n:"Iced & Smoked Fresh Oysters*", d:"Apple mignonette, butter, mace"},
+      {n:"Stuffed Mushrooms", d:"Spinach, four cheese, mushroom cappuccino"},
+      {n:"Beef Carpaccio*", d:"Parmigiano, mâche, cured tomato, olive & balsamic"},
+      {n:"Heritage Berkshire Pork Belly", d:"Apple & walnut preserves, burgundy shallots"},
+      {n:"Jumbo Shrimp Cocktail", d:"American cocktail sauce"},
+      {n:"Risotto", d:"Crab, mushroom, brown butter", findId:14},
+      {n:"Tuna Tartare*", d:"Yuzu sphere, avocado leche de tigre"},
+      {n:"Maine Lobster Bisque", d:"Dry sherry, lobster, cultured butter"},
+      {n:"Baked Onion Soup", d:"Gruyère & Swiss melt, sourdough crouton"},
+      {n:"Classic Caesar Salad", d:"Hearts of romaine, shaved Parmesan"},
+      {n:"Baby Spinach & Mushrooms", d:"Blue cheese dressing, warm bacon, walnut bread"},
+      {n:"Young Lettuce", d:"Iceberg, beefsteak tomato, ranch"}
+    ]},
+    {h:"Entrées — 28-day aged USDA Prime", items:[
+      {n:"USDA Prime NY Strip Loin (14oz)*", d:"Mushroom medley, Yukon gold mash"},
+      {n:"USDA Prime Cowboy Steak (18oz rib chop)*", d:"Yukon gold mash, roasted baby carrot", findId:13},
+      {n:"Spice-Rubbed USDA Prime Ribeye (18oz)*", d:"Buttered broccoli, Yukon gold mash", findId:13},
+      {n:"Broiled Filet Mignon (9oz)*", d:"Mushroom medley, Yukon gold mash, roasted carrot"},
+      {n:"Surf & Turf*", d:"Lobster tail paired with filet mignon"},
+      {n:"Grilled Lamb Chops", d:"Roasted baby carrot, skillet potatoes"},
+      {n:"Farm Chicken", d:"Roasted, honey vinegar, grilled tomato"},
+      {n:"Broiled Lobster Tail", d:"Drawn butter, Yukon gold mash"},
+      {n:"Colossal Shrimp", d:"Grilled in basil oil, bacon jam, balsamic tomatoes"},
+      {n:"Dover Sole", d:"Pan seared, lemon-potato mousseline, shallot emulsion"}
+    ]},
+    {h:"Sauces & sides on request", items:[{n:"Sauces", d:"Three mustard, BBQ, béarnaise, red wine chimichurri"},{n:"Sides", d:"Baked potato, sautéed mushrooms, buttered broccoli, Yukon gold mash, onion rings, mac n' cheese, french fries"}]},
+    {h:"Desserts", items:[
+      {n:"Chocolate Sphere", d:"Warm cocoa cream custard, pear confit, praline pâté"},
+      {n:"Cheesecake with Hazelnut Biscuit", d:""},
+      {n:"Apple Tarte Tatin", d:"Caramelized apple in puff pastry"},
+      {n:"Fresh Fruit", d:"Tropical fruit and berries"},
+      {n:"Selection of Homemade Sherbet & Ice Cream", d:""}
+    ]},
+    {h:"Steakhouse cocktails", items:[
+      {n:"555°", d:"Starr Rum, pineapple chipotle syrup, orange juice, lime, sangria float"},
+      {n:"Lemon Drop", d:"Grey Goose Vodka, triple sec, lemon"},
+      {n:"Watermelon Martini", d:"Belvedere Vodka, watermelon, lime"},
+      {n:"Seven Seas", d:"Bacardi Limon, triple sec, white cranberry, lime, Blue Curaçao"},
+      {n:"555 Sidecar", d:"Hardy VS Cognac, Grand Marnier, lemon"},
+      {n:"Caribbean Passion", d:"Bacardi 8, amaretto, orange, pineapple"},
+      {n:"Mochatini", d:"Grey Goose Vodka, chocolate liqueur, espresso"},
+      {n:"Highland Smash", d:"Glenmorangie 10yr, maple syrup, bitters, lemon, mint"},
+      {n:"Classic Martini", d:"Grey Goose or Bombay Sapphire, dry vermouth"},
+      {n:"Yellow Bird", d:"Starr Rum, Galliano, triple sec, sugar, lime, orange"},
+      {n:"Grasshopper", d:"Crème de menthe, crème de cacao, heavy cream"},
+      {n:"Bespoke Gin & Tonic", d:"Choice of gin, tonic, and garnish"}
+    ]}
+  ]},
+  mdr:{ title:"Main Dining Room — Chic & Posh", sourceNote:"Official Carnival PDF menus: breakfast (COM_ATBM_0126), dinner (COM_AT_EDM_0226), Sea Day Brunch (COM_SDB_0126).", sections:[
+    {h:"Breakfast", items:[
+      {n:"Port Day Express Breakfast*", d:"Orange juice, eggs any style, bacon, sausage, bread/pastries — 25 minutes"},
+      {n:"Eggs Benedict*", d:"Poached eggs, English muffin, smoked ham, hollandaise", findId:15},
+      {n:"Broken Egg Sandwich*", d:"Rustic panini, two fried eggs, bacon, cheddar, hash brown"},
+      {n:"Omelets*", d:"Classic cheese, ham & cheese, or vegetable"},
+      {n:"Avocado Toast*", d:"Multigrain, red pepper flakes, lemon, poached eggs"},
+      {n:"Corned Beef Hash*", d:"Crisp hash, two fried eggs, multigrain toast"},
+      {n:"Smoked Salmon*", d:"Cream cheese, toasted bagel"},
+      {n:"Vanilla French Toast", d:"Maple butter, caramelized bananas"},
+      {n:"Buttermilk Waffles", d:"Caramel apple compote, syrup"}
+    ]},
+    {h:"Sea Day Brunch", items:[
+      {n:"Voyage Burger*", d:"Hashed-brown potatoes, bacon, house pickle, fried egg, sharp cheddar, tomato relish", findId:15},
+      {n:"Brunch Burger*", d:"Swiss or cheddar, mushrooms, lettuce, onions, pickles"},
+      {n:"Huevos Rancheros*", d:"Roasted chicken, tortillas, fried eggs, manchego"},
+      {n:"Eggs Benedict*", d:"Smoked salmon or ham, brunch potatoes", findId:15},
+      {n:"Steak and Eggs*", d:"Fries, creamy peppercorn sauce"},
+      {n:"Fried Chicken & Waffle", d:"Country gravy, warm bourbon maple syrup"},
+      {n:"Lox / Salmon*", d:"Onion, capers, greens, cream cheese, toasted bagel"},
+      {n:"Lobster Benedict*", d:"Surcharge item"},
+      {n:"Crab & Avocado Sandwich", d:"Surcharge item"},
+      {n:"Shrimp and Grits", d:"Andouille pork sausage — surcharge item"},
+      {n:"Beignets", d:"Powdered sugar, strawberry & chocolate sauce"}
+    ]},
+    {h:"Dinner — everyday menu", items:[
+      {n:"Grilled Salmon*", d:"Roasted vegetable medley, potatoes romanoff"},
+      {n:"Grilled Chicken Breast", d:"Garlic & herbs, roasted vegetables"},
+      {n:"Broiled Striploin Steak*", d:"Creamy peppercorn sauce"},
+      {n:"Classic Beef Wellington*", d:"Puff pastry, brussels sprouts, Madeira sauce"},
+      {n:"14oz Wagyu Cheeseburger*", d:"Aged cheddar, bacon, brioche bun, seasoned fries"},
+      {n:"Jambalaya Pasta", d:"Fettuccine, chicken, shrimp, sausage, Cajun spices"},
+      {n:"Herb Crusted Stuffed Portobello", d:"Spinach, couscous, marinara"},
+      {n:"Surf & Turf*", d:"Lobster tail & grilled filet mignon (steakhouse selection, surcharge)"},
+      {n:"Carnival Melting Chocolate Cake", d:"Dessert"},
+      {n:"Key Lime Pie", d:"Raspberry coulis"}
+    ]},
+    {h:"Afternoon Tea (sea days)", items:[
+      {n:"Tea sandwiches & pastries", d:"Quiet, uncrowded sitting, typically ~3pm", findId:16}
+    ]}
+  ]},
+  roomservice:{ title:"Room Service", sourceNote:"Official Carnival PDF menus: breakfast, daytime, and late-night. Continental breakfast (6–10am) is free; everything else carries an à la carte charge plus 18% service charge.", sections:[
+    {h:"Breakfast (6–10am) — complimentary", items:[
+      {n:"Fruit & cereal", d:"Banana, melon, Frosted Flakes, Froot Loops, Cheerios, and more"},
+      {n:"Bake shop", d:"Danish, toast, muffin, croissant, bagel, gluten-free toast"},
+      {n:"Breakfast sandwiches ($5–$6)", d:"Crispy chicken & egg sourdough; biscuit/egg/sausage/hash brown; English muffin/bacon/egg/hash brown; bagel & smoked salmon", findId:17},
+      {n:"Yogurt", d:"Banana, strawberry, raspberry, plain"}
+    ]},
+    {h:"Daytime dining (6am–10pm) — free items", items:[
+      {n:"Garden Salad / Caesar Salad", d:""},
+      {n:"Sandwiches", d:"Tuna salad, roast turkey, ham & cheese, PB&J, BLT, grilled American cheese, Grilled Reuben"},
+      {n:"Sweets", d:"NY cheesecake, assorted cookies, chocolate cake"}
+    ]},
+    {h:"Daytime dining — a la carte", items:[
+      {n:"Totally Awesome Wings", d:"Honey BBQ, buffalo, garlic Parmesan, teriyaki, or Caribbean jerk"},
+      {n:"Chicken Tenders", d:"BBQ or honey mustard"},
+      {n:"Spicy Fried Firecracker Shrimp", d:"Chili ginger dip"},
+      {n:"Killer Chicken Quesadilla", d:"Chipotle chicken, Monterey Jack, pico, guacamole"},
+      {n:"Authentic Philly Cheesesteak", d:"Frizzled steak, melted cheese, grilled onions"},
+      {n:"Pan Pizza", d:"Cheese, pepperoni, or ham and pineapple"},
+      {n:"Old Fashioned Banana Split", d:""}
+    ]},
+    {h:"Late night (10pm–6am)", items:[
+      {n:"Greek Salad / Chicken Caesar Salad", d:""},
+      {n:"Portabella & Veggie Bun", d:"Panko portabella, sweet pepper, avocado, arugula, provolone"},
+      {n:"Roast Turkey Wrap", d:"Avocado mayo, cheddar, jalapeño wrap"},
+      {n:"Grilled Cheese, Bacon & Tomato", d:"On brioche"},
+      {n:"Omelette and French Fries", d:"Cheese/peppers/onions/mushrooms or ham & cheese"},
+      {n:"Dark Chocolate Walnut Brownies / Doughnut Sandwich", d:""}
+    ]}
+  ]},
+  javablue:{ title:"JavaBlue Cafe", sourceNote:"Official Carnival dessert PDF (COM_JCUS_0125) plus cruise-blog price transcriptions — Carnival's drink-price PDF is image-only.", sections:[
+    {h:"Coffee & espresso", items:[
+      {n:"Freshly Brewed Coffee", d:"Hot or iced, tall/grande"},
+      {n:"Espresso / Cappuccino / Latte", d:""},
+      {n:"Cold Brew", d:""},
+      {n:"Ghirardelli Blended Frappe", d:""},
+      {n:"Spiked Coffee", d:"21+, incl. Caribbean-style with Tia Maria & Appleton Rum"}
+    ]},
+    {h:"Milkshakes", items:[{n:"Vanilla, Chocolate, Strawberry, Black & White, Neapolitan", d:"Spiked versions available 21+"}]},
+    {h:"Cupcakes & bundt cake", items:[
+      {n:"Intense Chocolate Chip", d:""},{n:"Dark Raisin Oatmeal", d:""},{n:"White Chocolate Macadamia", d:""}
+    ]},
+    {h:"Cookies", items:[
+      {n:"Torched Meringue", d:"Madagascar vanilla, slow-cooked Italian meringue"},
+      {n:"Guava Cream Cheese", d:"Brioche donut, guava & cream, feuilletine"},
+      {n:"Strawberry", d:"Natural preserve, brûlée custard"},
+      {n:"Bacon Caramel", d:"Hickory bacon, maple glaze, sea salt caramel"},
+      {n:"Dark Chocolate", d:"Nutty butter, cocoa glaze, ginger cookie crumble"},
+      {n:"Vanilla", d:"Coconut flan custard, crackling caramel"},
+      {n:"Lemon Meringue", d:"All-time selection", findId:19},
+      {n:"Double Chocolate / S'mores / Dulce de Leche / Citrus Cheesecake / Elderflower Vanilla", d:"All-time selection"}
+    ]},
+    {h:"Donuts & cake", items:[
+      {n:"Strawberry Cheesecake Donut", d:""},{n:"Chocolate Layer Cake", d:""},{n:"Dipped Strawberries", d:""}
+    ]}
+  ]},
+  cherryontop:{ title:"Cherry On Top", sourceNote:"Cruise-blog price surveys — Carnival doesn't publish a fixed candy-shop menu since stock rotates.", sections:[
+    {h:"Candy by the pound", items:[
+      {n:"Mix-and-match candy", d:"~$3 per quarter pound (~$12/lb): M&Ms, Runts, jellybeans, Kit-Kats, Reese's, Andes mints, peach rings, gummy bears, Carnival funnel-shaped gummies"},
+    ]},
+    {h:"Prepackaged & novelty", items:[
+      {n:"Warheads, Pop Rocks, PEZ, Gobstoppers, Sugar Babies, SweeTARTS, Nerds", d:""},
+      {n:"Novelty tin", d:"$4 empty / $6.50 full"},{n:"Lunchbox", d:"$8 empty / $15.95 full"},
+      {n:"Cakes", d:"$10 (6-inch) / $14 (9-inch)"}
+    ]}
+  ]},
+  swirls:{ title:"Swirls Soft-Serve", sourceNote:"Self-serve, no printed menu — flavors confirmed via Carnival descriptions.", sections:[
+    {h:"Flavors (24/7, free)", items:[{n:"Chocolate, Vanilla, Strawberry soft-serve & frozen yogurt", d:"Self-serve with basic toppings"}]}
+  ]},
+  bagels:{ title:"Bagels @ Sea", sourceNote:"No fixed printed menu found — reconstructed from Carnival's own description and cruiser reports.", sections:[
+    {h:"Morning pop-up (free)", items:[
+      {n:"Fresh Bagels", d:"Plain, everything, and rotating flavors", findId:12},
+      {n:"Lox & Cream Cheese", d:"Smoked salmon, capers, onion", findId:12},
+      {n:"Spreads", d:"Plain and flavored cream cheese, butter, jams"}
+    ]}
+  ]},
+  redfrogrum:{ title:"RedFrog Rum Bar", sourceNote:"Official Carnival menu PDF (via Cruise Critic mirror).", sections:[
+    {h:"Draft & bottled beer", items:[
+      {n:"ThirstyFrog Red", d:"The Frog's custom brew — pint 19oz, tube 101oz, or spiked with Bacardi Oakheart as Red's Beer Cocktail"},
+      {n:"Miller Lite", d:"16oz and 101oz tube"},
+      {n:"Presidente / Kalik / Red Stripe / Corona / Corona Light / Dos Equis", d:"Bottled"}
+    ]},
+    {h:"Featured rums", items:[
+      {n:"Appleton Estate, Brugal Añejo, Caña Brava, Cruzan Single Barrel, Atlantico Private Cask, Pyrat XO, Bacardi 8, Zaya Gran Reserva, Flor de Caña 18yr", d:"By the pour"}
+    ]},
+    {h:"Cocktails & mojitos", items:[
+      {n:"Red's Rum Treasure", d:"Zaya Gran Reserva, Malibu Coconut, Sprite, guava-pineapple, nutmeg"},
+      {n:"Beachcomber", d:"Bacardi Oakheart, Midori, Bacardi Mango, tropical juices"},
+      {n:"Dirty Mojito", d:"Bacardi Oakheart, brown sugar, mint, lime, club soda"},
+      {n:"Ting Mojito", d:"Absolut Ruby Red, grapefruit, mint, lime, Jamaican Ting"},
+      {n:"Frog's Island Iced Tea", d:"Malibu, Blue Curaçao, Bombay, Skyy Vodka, pineapple, citrus, Sprite"},
+      {n:"Rum Runner Jumper", d:"Bacardi Rum & 8, banana, orange, pineapple"}
+    ]},
+    {h:"Frozen & pitchers", items:[
+      {n:"Caribbean Colada, Mango Magic, Red's Strawberry Daiquiri, Miami Vice", d:"Zero-proof versions available"},
+      {n:"Blue's Blue Margarita", d:"Herradura Silver, Blue Curaçao, lime"},
+      {n:"Pitchers of Margaritas / Spiked Lemonade", d:"48oz, feeds four"}
+    ]}
+  ]},
+  blueiguanatequila:{ title:"BlueIguana Tequila Bar", sourceNote:"Cruise-blog price transcription — Carnival's own PDF is image-only.", sections:[
+    {h:"Featured agave spirits", items:[
+      {n:"1800 Silver / El Jimador / Cazadores / Los Arcos / Espolón / Maestro Dobel / Don Julio / Patrón / Bosscal Mezcal", d:"$9.75–$19.75 depending on label"}
+    ]},
+    {h:"Cocktails & margaritas ($12.25–$14.25)", items:[
+      {n:"Blue's Patrón Margarita, Mezgarita, Baja Sunset, Carnival Paloma, Spicy Margarita, Mexican Pineapple Tea, Coastal Cooler, Ultimate Margarita, Bite of the Iguana, Mango Margarita, Jalisco Nights, Green Iguana", d:""}
+    ]},
+    {h:"Frozen ($9.50 zero-proof / $13 regular)", items:[
+      {n:"Blue's Blue Margarita, Guava Margarita, The Iguana's Classic, Chipotle Pineapple Passion Margarita", d:""}
+    ]},
+    {h:"Pitchers", items:[{n:"Pitchers of Margaritas / Spiked Lemonade", d:"$41, 48oz, feeds four"}]}
+  ]},
+  redfrogpub:{ title:"RedFrog Pub", sourceNote:"Cruise-blog price transcription of the 2026 menu. Drinks only on Freedom — this location doesn't have a galley for food.", sections:[
+    {h:"Signature beer", items:[{n:"ThirstyFrog Red", d:"$8.75 pint / $30 pitcher"}]},
+    {h:"Caribbean cocktails ($12.50 glass / $42 fish bowl)", items:[
+      {n:"Caribbean Iced Tea", d:"Gin, vodka, Malibu, Blue Curaçao, pineapple, citrus, lemon-lime soda"},
+      {n:"Blue Bahama", d:"Gin, rum, vodka, Blue Curaçao, citrus, lemon-lime soda"},
+      {n:"The Cruiser", d:"Vodka, Malibu, peach schnapps, tropical juices"},
+      {n:"Red Frog Tropical Hurricane", d:"Flor de Caña, Bacardi Spiced, exotic juices, soda"},
+      {n:"Rum Runner (Jumper)", d:"Starr Rum, Myers's Rum, banana, orange, pineapple"}
+    ]},
+    {h:"Frozen ($13.25) & zero-proof ($9.75)", items:[
+      {n:"Caribbean Colada, Mango Magic, Blended Rum Cream Cocktail", d:""},
+      {n:"No Tai, On the Water, Bloodlines, Yuzu Vice", d:"Zero-proof"}
+    ]},
+    {h:"Extras", items:[{n:"Souvenir Fish Bowl", d:"$42, refills $30"},{n:"Growler", d:"$55 / $25 refill, 64oz"}]}
+  ]},
+  alchemy:{ title:"Alchemy Bar", sourceNote:"Cruise-blog transcriptions — Carnival's own PDF menu is image-only. $14.25 cocktails / $10.25 zero-proof, plus 18% gratuity.", sections:[
+    {h:"Signature remedies", items:[
+      {n:"Cucumber Sunrise", d:"Belvedere Vodka, lime & orange juice, watermelon syrup, muddled cucumber"},
+      {n:"The Quick Fix", d:"Vodka, gin, rum, Midori, absinthe, Sprite"},
+      {n:"Martini Seduction", d:"Grey Goose L'Orange, passion fruit nectar, lime, orange — zero-proof version available"},
+      {n:"French Kiss", d:"Absolut Vanilia, Chambord, sparkling wine, lime"},
+      {n:"The Deal Closer", d:"Absolut Vanilia, amaretto, Irish cream, chocolate liqueur"},
+      {n:"Alchemist's Sidecar", d:"Hennessy Black Cognac, Patrón Citrónge, lime, simple syrup"},
+      {n:"Island Old Fashioned", d:"Spiced Bacardi 8, sugar, water, bitters"},
+      {n:"Moscow Mule", d:"Grey Goose Vodka, lime, ginger beer"},
+      {n:"Curative Peach Cosmopolitan", d:"Absolut Citron, peach schnapps, cranberry, citrus"},
+      {n:"Restorative Basil Drop", d:"Belvedere Vodka, fresh basil, simple syrup, citrus"}
+    ]}
+  ]},
+  sportsbar:{ title:"EA Sports Bar (Skybox)", sourceNote:"Standard bar menu — beer, cocktails, and spirits; no dedicated food menu found.", sections:[
+    {h:"General bar menu", items:[{n:"Domestic & imported beer, standard cocktails, spirits", d:"Same base pricing as other Carnival bars"}]}
+  ]}
+};
+
+/* Coordinate computation — origin: midship, centerline, waterline */
+const LOA=290, BEAM=35.5, DECK_H=3.0;
+VENUES.forEach(v=>{
+  v.x = +(v.xf * LOA/2).toFixed(1);
+  v.y = +(v.deck * DECK_H).toFixed(1);
+  v.z = +(v.zf * BEAM/2).toFixed(1);
+});
+
+/* =========================================================
+   THREE.JS SCENE
+   ========================================================= */
+const S = 0.1; // 1 unit = 10 m
+const container = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x081826);
+scene.fog = new THREE.Fog(0x081826, 60, 160);
+
+const camera = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.1, 500);
+
+/* --- lights --- */
+scene.add(new THREE.AmbientLight(0x33506a, 1.1));
+const key = new THREE.DirectionalLight(0xfff3dd, 1.15); key.position.set(30,42,26); scene.add(key);
+const rim = new THREE.DirectionalLight(0x3ee6d8, 0.5); rim.position.set(-34,12,-30); scene.add(rim);
+const under = new THREE.DirectionalLight(0x2a4a7a, 0.55); under.position.set(0,-10,8); scene.add(under);
+
+/* --- water --- */
+(function(){
+  const cv=document.createElement('canvas'); cv.width=cv.height=512;
+  const g=cv.getContext('2d');
+  const grad=g.createRadialGradient(256,256,30,256,256,256);
+  grad.addColorStop(0,'#123a55'); grad.addColorStop(0.55,'#0c2a41'); grad.addColorStop(1,'#081826');
+  g.fillStyle=grad; g.fillRect(0,0,512,512);
+  g.strokeStyle='rgba(62,230,216,0.05)'; g.lineWidth=1;
+  for(let i=0;i<40;i++){ g.beginPath(); const y=Math.random()*512;
+    g.moveTo(0,y); g.bezierCurveTo(170,y+8*Math.random()-4,340,y-8*Math.random()+4,512,y); g.stroke();}
+  const tex=new THREE.CanvasTexture(cv);
+  const water=new THREE.Mesh(new THREE.CircleGeometry(120,64),
+    new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.96}));
+  water.rotation.x=-Math.PI/2; water.position.y=-0.02; scene.add(water);
+})();
+
+/* --- ship group --- */
+const ship = new THREE.Group(); scene.add(ship);
+const hullSolids=[], hullEdges=[]; // toggled by the shell/wireframe control
+
+/* hull plan outline: bow +x */
+function hullShape(len, beam, bowFrac, sternR){
+  const L=len/2, B=beam/2, s=new THREE.Shape();
+  const bowStart=L*(1-bowFrac);
+  s.moveTo(-L+sternR, -B);
+  s.lineTo(bowStart, -B);
+  s.quadraticCurveTo(L*0.86, -B*0.86, L, 0);
+  s.quadraticCurveTo(L*0.86,  B*0.86, bowStart, B);
+  s.lineTo(-L+sternR, B);
+  s.quadraticCurveTo(-L, B, -L, B-sternR);
+  s.lineTo(-L, -B+sternR);
+  s.quadraticCurveTo(-L, -B, -L+sternR, -B);
+  return s;
+}
+function slab(len,beam,bowFrac,h,y,color,opacity,xoff){
+  const geo=new THREE.ExtrudeGeometry(hullShape(len,beam,bowFrac,0.35),{depth:h,bevelEnabled:false});
+  geo.rotateX(-Math.PI/2); // extrude z->y
+  const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color,transparent:opacity<1,opacity}));
+  m.position.set(xoff||0, y, 0); // rotated extrusion spans y 0..h; place bottom at y
+  ship.add(m); hullSolids.push(m);
+  const eg=new THREE.LineSegments(new THREE.EdgesGeometry(geo,18),
+    new THREE.LineBasicMaterial({color:0x9fd8e8,transparent:true,opacity:0.16}));
+  eg.position.copy(m.position); ship.add(eg); hullEdges.push(eg);
+  return m;
+}
+/* wrap an already-built solid mesh with its own edge wireframe, tracked alongside the hull */
+function trackSolid(mesh, edgeColor){
+  hullSolids.push(mesh);
+  const eg=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,20),
+    new THREE.LineBasicMaterial({color:edgeColor||0x9fd8e8,transparent:true,opacity:0.16}));
+  eg.position.copy(mesh.position); eg.rotation.copy(mesh.rotation); ship.add(eg); hullEdges.push(eg);
+}
+
+const L=LOA*S, B=BEAM*S;
+/* dark hull below/at waterline up through deck 2 */
+slab(L, B, 0.30, 0.9, -0.9, 0x0e2233, 1);          // underwater + boot top
+slab(L, B, 0.30, 0.75, 0.0, 0x17394f, 1);          // decks 0-2 dark hull
+/* white superstructure — slight taper & aft steps */
+slab(L*0.985,B*0.985,0.30,0.85, 0.75,0xe8eef2,1);          // 3-5 lower public block
+slab(L*0.955,B*0.975,0.28,0.85, 1.60,0xdde6ec,1);          // 6-8 cabins
+slab(L*0.925,B*0.965,0.26,0.32, 2.45,0xe8eef2,1);          // 9 lido
+slab(L*0.80, B*0.90, 0.24,0.30, 2.77,0xdde6ec,1,-L*0.04);  // 10
+slab(L*0.62, B*0.82, 0.26,0.30, 3.07,0xe8eef2,1,-L*0.01);  // 11
+slab(L*0.46, B*0.72, 0.28,0.28, 3.37,0xdde6ec,1, L*0.02);  // 12
+slab(L*0.20, B*0.55, 0.30,0.24, 3.65,0xe8eef2,1, L*0.05);  // 14
+
+/* bridge block forward on deck 10 with wings */
+(function(){
+  const b=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.34,B*1.06),
+    new THREE.MeshLambertMaterial({color:0xf2f6f8}));
+  b.position.set(L*0.34,2.95,0); ship.add(b); trackSolid(b);
+})();
+
+/* pools as glowing discs — kept visible in wireframe mode as context, not part of the "shell" */
+[[0.08,2.80,0x2fd4ff,0.55],[-0.82,2.80,0x2fd4ff,0.4]].forEach(([xf,y,c,r])=>{
+  const p=new THREE.Mesh(new THREE.CircleGeometry(r,32),
+    new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0.85}));
+  p.rotation.x=-Math.PI/2; p.position.set(xf*L/2,y,0); ship.add(p);
+});
+
+/* Carnival winged funnel */
+(function(){
+  const red=new THREE.MeshLambertMaterial({color:0xd0312d});
+  const blue=new THREE.MeshLambertMaterial({color:0x1b3f7a});
+  const fx=-L*0.05, fy=3.15;
+  const py=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.5,0.5),red);
+  py.position.set(fx,fy+0.75,0); py.rotation.z=-0.12; ship.add(py); trackSolid(py,0xff9a8a);
+  const wing=new THREE.Shape();
+  wing.moveTo(0,0); wing.quadraticCurveTo(0.9,0.25,1.5,1.35);
+  wing.lineTo(1.05,1.45); wing.quadraticCurveTo(0.55,0.6,0,0.42); wing.closePath();
+  const wgeo=new THREE.ExtrudeGeometry(wing,{depth:0.16,bevelEnabled:false});
+  const w1=new THREE.Mesh(wgeo,red); w1.rotation.y=-Math.PI/2;      // starboard flare (+z)
+  w1.position.set(fx-0.02,fy+0.35,0.20); ship.add(w1); trackSolid(w1,0xff9a8a);
+  const w2=new THREE.Mesh(wgeo,red); w2.rotation.y=Math.PI/2;       // port flare (-z)
+  w2.position.set(fx-0.18,fy+0.35,-0.20); ship.add(w2); trackSolid(w2,0xff9a8a);
+  const band=new THREE.Mesh(new THREE.BoxGeometry(1.14,0.22,0.54),blue);
+  band.position.set(fx+0.05,fy+1.28,0); band.rotation.z=-0.12; ship.add(band); trackSolid(band,0x8fb2ff);
+})();
+
+/* waterline glow ring */
+(function(){
+  const geo=new THREE.ExtrudeGeometry(hullShape(L*1.03,B*1.1,0.30,0.4),{depth:0.02,bevelEnabled:false});
+  geo.rotateX(-Math.PI/2);
+  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x3ee6d8,transparent:true,opacity:0.10}));
+  m.position.y=0.03; ship.add(m);
+})();
+
+/* ---------------- SHELL / WIREFRAME TOGGLE ---------------- */
+let wireframeMode=false;
+function setWireframeMode(on){
+  wireframeMode=on;
+  hullSolids.forEach(m=>{ m.visible=!on; });
+  hullEdges.forEach(eg=>{
+    eg.material.opacity = on ? 0.9 : 0.16;
+    eg.material.color.set(on ? 0x6fffe9 : 0x9fd8e8);
+  });
+  document.getElementById('btnWireframe').classList.toggle('active', on);
+}
+
+/* --- venue pins --- */
+function glowTexture(hex){
+  const cv=document.createElement('canvas'); cv.width=cv.height=128;
+  const g=cv.getContext('2d');
+  const c='#'+hex.toString(16).padStart(6,'0');
+  let gr=g.createRadialGradient(64,64,2,64,64,60);
+  gr.addColorStop(0,'#ffffff'); gr.addColorStop(0.25,c); gr.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gr; g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(cv);
+}
+const catTex={}; Object.keys(CATS).forEach(k=>catTex[k]=glowTexture(CATS[k].color));
+
+function deckVisualY(deck){
+  const map={3:1.0,4:1.3,5:1.6,6:1.85,7:2.1,9:2.72,10:3.0,11:3.3,12:3.6,14:3.85};
+  return map[deck] ?? (0.75+ (deck-3)*0.28);
+}
+const pins=[], stems=new THREE.Group(); ship.add(stems);
+VENUES.forEach((v,i)=>{
+  const px=v.xf*L/2, pz=v.zf*B/2, py=deckVisualY(v.deck)+0.22;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({
+    map:catTex[v.cat], transparent:true, depthTest:false,
+    blending:THREE.AdditiveBlending, opacity:0.95}));
+  sp.position.set(px,py,pz);
+  sp.scale.set(0.44,0.44,1);
+  sp.userData={venue:v, idx:i, base:0.44};
+  ship.add(sp); pins.push(sp);
+  const g=new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(px,deckVisualY(v.deck)-0.05,pz), new THREE.Vector3(px,py,pz)]);
+  stems.add(new THREE.Line(g,new THREE.LineBasicMaterial({
+    color:CATS[v.cat].color,transparent:true,opacity:0.4})));
+});
+
+/* =========================================================
+   CUSTOM CONTROLS — orbit / pan / pinch
+   ========================================================= */
+const target=new THREE.Vector3(0,1.7,0);
+let sph={r:26,theta:Math.PI*0.28,phi:Math.PI*0.34};
+const SPH0={...sph}, TGT0=target.clone();
+function applyCam(){
+  sph.phi=Math.max(0.08,Math.min(Math.PI*0.49,sph.phi));
+  sph.r=Math.max(6,Math.min(90,sph.r));
+  camera.position.set(
+    target.x + sph.r*Math.sin(sph.phi)*Math.cos(sph.theta),
+    target.y + sph.r*Math.cos(sph.phi),
+    target.z + sph.r*Math.sin(sph.phi)*Math.sin(sph.theta));
+  camera.lookAt(target);
+}
+applyCam();
+
+const ptrs=new Map();
+let lastPinch=0, lastMid=null, moved=false, autoSpin=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function panBy(dx,dy){
+  const f=sph.r*0.0016;
+  const right=new THREE.Vector3().subVectors(camera.position,target).cross(camera.up).normalize();
+  const up=new THREE.Vector3().copy(camera.up);
+  target.addScaledVector(right, dx*f);
+  target.addScaledVector(up, dy*f);
+}
+container.addEventListener('pointerdown',e=>{
+  container.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,button:e.button,shift:e.shiftKey});
+  moved=false; autoSpin=false; container.classList.add('dragging');
+  if(ptrs.size===2){
+    const p=[...ptrs.values()];
+    lastPinch=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    lastMid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+  }
+});
+container.addEventListener('pointermove',e=>{
+  hoverCheck(e);
+  if(!ptrs.has(e.pointerId)) return;
+  const prev=ptrs.get(e.pointerId);
+  const dx=e.clientX-prev.x, dy=e.clientY-prev.y;
+  if(Math.abs(dx)+Math.abs(dy)>3) moved=true;
+  ptrs.set(e.pointerId,{...prev,x:e.clientX,y:e.clientY});
+  if(ptrs.size===1){
+    if(prev.button===2||prev.shift){ panBy(dx,dy); }
+    else{ sph.theta+=dx*0.0055; sph.phi-=dy*0.0045; }
+    applyCam();
+  }else if(ptrs.size===2){
+    const p=[...ptrs.values()];
+    const pinch=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    const mid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+    if(lastPinch>0) sph.r*=lastPinch/pinch;
+    if(lastMid) panBy(mid.x-lastMid.x, mid.y-lastMid.y);
+    lastPinch=pinch; lastMid=mid; applyCam();
+  }
+});
+function endPtr(e){
+  if(ptrs.size===1 && !moved) clickCheck(e);
+  ptrs.delete(e.pointerId);
+  if(ptrs.size<2){lastPinch=0;lastMid=null;}
+  if(ptrs.size===0) container.classList.remove('dragging');
+}
+container.addEventListener('pointerup',endPtr);
+container.addEventListener('pointercancel',endPtr);
+container.addEventListener('contextmenu',e=>e.preventDefault());
+container.addEventListener('wheel',e=>{
+  e.preventDefault(); autoSpin=false;
+  sph.r*=(1+Math.sign(e.deltaY)*0.09); applyCam();
+},{passive:false});
+
+document.getElementById('btnReset').addEventListener('click',()=>{
+  sph={...SPH0}; target.copy(TGT0); applyCam(); autoSpin=false;
+});
+document.getElementById('btnWireframe').addEventListener('click',()=>{
+  setWireframeMode(!wireframeMode);
+});
+
+/* =========================================================
+   RAYCAST — hover + click
+   ========================================================= */
+const ray=new THREE.Raycaster(); const mouse=new THREE.Vector2();
+const tooltip=document.getElementById('tooltip');
+let hovered=null;
+function pickPin(e){
+  mouse.x=(e.clientX/innerWidth)*2-1; mouse.y=-(e.clientY/innerHeight)*2+1;
+  ray.setFromCamera(mouse,camera);
+  const hits=ray.intersectObjects(pins.filter(p=>p.visible));
+  return hits.length?hits[0].object:null;
+}
+function hoverCheck(e){
+  if(ptrs.size>0||e.pointerType==='touch') return;
+  const hit=pickPin(e);
+  if(hit!==hovered){
+    if(hovered) hovered.scale.setScalar(hovered.userData.base);
+    hovered=hit;
+    if(hovered){
+      hovered.scale.setScalar(hovered.userData.base*1.5);
+      tooltip.textContent=hovered.userData.venue.name;
+      tooltip.style.display='block';
+    } else tooltip.style.display='none';
+  }
+  if(hovered){tooltip.style.left=e.clientX+'px';tooltip.style.top=e.clientY+'px';}
+}
+function clickCheck(e){
+  const hit=pickPin(e);
+  if(hit) openPanel(hit.userData.venue);
+}
+
+/* =========================================================
+   PANEL
+   ========================================================= */
+const panel=document.getElementById('panel');
+function openPanel(v){
+  const cat=CATS[v.cat];
+  document.getElementById('panelHead').innerHTML=`
+    <span class="panel-cat"><span class="leg-dot" style="color:${cat.css};background:${cat.css};"></span>${cat.label} · Deck ${v.deck}</span>
+    <h2>${v.name}</h2>
+    <div class="panel-coords">X ${v.x>=0?'+':''}${v.x} m &nbsp; Y +${v.y} m &nbsp; Z ${v.z>=0?'+':''}${v.z} m<br>
+    origin: midship · centerline · waterline &nbsp;(+X bow, +Z starboard)</div>`;
+  let body=`<p>${v.desc}</p>`;
+  if(v.finds.length){
+    const items=v.finds.map(id=>FOOD_BY_ID[id]).sort((a,b)=>b.score-a.score);
+    body+=`<div class="findings-head">What to order here — ranked</div>`;
+    items.forEach((f,i)=>{
+      body+=`<div class="find-card" onclick="this.classList.toggle('open')">
+        <div class="find-top"><span class="find-name">${f.title}</span><span class="find-rank">#${i+1}</span></div>
+        <span class="flag flag--${f.flag}">${f.flagLabel}</span>
+        <div class="find-detail"><p style="margin:0 0 6px;">${f.summary}</p>
+          ${f.quotes.map(q=>`<div class="quote">${q.t}<span class="src">— ${q.s}</span></div>`).join('')}
+        </div></div>`;
+    });
+    body+=`<p style="font-family:var(--font-mono);font-size:10px;color:var(--ink-soft);margin-top:10px;">Tap a card for the sources behind it.</p>`;
+  } else {
+    body+=`<p class="no-findings">No qualifying food finding surfaced for this spot in any of the three research passes.</p>`;
+  }
+  if(MENUS[v.menuKey]){
+    body+=`<button class="btn-fullmenu" onclick="openMenuModal('${v.menuKey}')">View Full Menu →</button>`;
+  }
+  document.getElementById('panelBody').innerHTML=body;
+  panel.classList.add('open');
+}
+document.getElementById('panelClose').addEventListener('click',()=>panel.classList.remove('open'));
+
+/* ---------------- FULL MENU MODAL ---------------- */
+function openMenuModal(key){
+  const m=MENUS[key];
+  if(!m) return;
+  let html=`<p class="modal-eyebrow">Full Menu</p><h2>${m.title}</h2>
+    <p class="menu-source">${m.sourceNote}</p>
+    <p class="menu-legend"><span class="rec-dot"></span> highlighted items are the ranked recommendations from the findings above</p>`;
+  m.sections.forEach(sec=>{
+    html+=`<div class="menu-section"><h3>${sec.h}</h3><div class="menu-items">`;
+    sec.items.forEach(it=>{
+      const f = it.findId ? FOOD_BY_ID[it.findId] : null;
+      html+=`<div class="menu-item${f?' recommended':''}">
+        <div class="menu-item-top">
+          <span class="menu-item-name">${it.n}</span>
+          ${f?`<span class="flag flag--${f.flag} menu-flag">${f.flagLabel}</span>`:''}
+        </div>
+        ${it.d?`<div class="menu-item-desc">${it.d}</div>`:''}
+        ${f?`<div class="menu-item-why">★ ${f.summary}</div>`:''}
+      </div>`;
+    });
+    html+=`</div></div>`;
+  });
+  document.getElementById('menuModalContent').innerHTML=html;
+  document.getElementById('menuModalOverlay').classList.add('open');
+}
+document.getElementById('menuModalClose').addEventListener('click',()=>document.getElementById('menuModalOverlay').classList.remove('open'));
+document.getElementById('menuModalOverlay').addEventListener('click',e=>{
+  if(e.target.id==='menuModalOverlay') document.getElementById('menuModalOverlay').classList.remove('open');
+});
+
+
+/* =========================================================
+   LEGEND + DECK FILTERS
+   ========================================================= */
+const legendEl=document.getElementById('legend');
+const catState={}; Object.keys(CATS).forEach(k=>catState[k]=true);
+const legendBulk=document.createElement('div');
+legendBulk.className='legend-bulk';
+legendBulk.innerHTML=`<button type="button" class="bulk-btn" id="legendAllOn">All On</button><button type="button" class="bulk-btn" id="legendAllOff">All Off</button>`;
+legendEl.appendChild(legendBulk);
+const legItems={};
+Object.entries(CATS).forEach(([k,c])=>{
+  const d=document.createElement('div');
+  d.className='leg-item'; d.setAttribute('role','button'); d.tabIndex=0;
+  d.innerHTML=`<span class="leg-dot" style="color:${c.css};background:${c.css};"></span>${c.label}`;
+  const toggle=()=>{catState[k]=!catState[k];d.classList.toggle('off',!catState[k]);applyFilters();};
+  d.addEventListener('click',toggle);
+  d.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}});
+  legendEl.appendChild(d);
+  legItems[k]=d;
+});
+function setAllCats(on){
+  Object.keys(CATS).forEach(k=>{ catState[k]=on; legItems[k].classList.toggle('off',!on); });
+  applyFilters();
+}
+document.getElementById('legendAllOn').addEventListener('click',()=>setAllCats(true));
+document.getElementById('legendAllOff').addEventListener('click',()=>setAllCats(false));
+const deckbar=document.getElementById('deckbar');
+let deckFilter='all';
+['all',14,12,11,10,9,7,6,5,4,3].forEach(dk=>{
+  const b=document.createElement('button');
+  b.className='deck-chip'+(dk==='all'?' active':'');
+  b.textContent=dk==='all'?'ALL':'D'+dk;
+  b.addEventListener('click',()=>{
+    deckFilter=dk;
+    deckbar.querySelectorAll('.deck-chip').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); applyFilters();
+  });
+  deckbar.appendChild(b);
+});
+function applyFilters(){
+  pins.forEach((p,i)=>{
+    const v=p.userData.venue;
+    p.visible = catState[v.cat] && (deckFilter==='all'||v.deck===deckFilter);
+    stems.children[i].visible=p.visible;
+  });
+}
+
+/* =========================================================
+   COORDS TABLE
+   ========================================================= */
+const coordsOverlay=document.getElementById('coordsOverlay');
+document.getElementById('btnCoords').addEventListener('click',()=>{
+  const tb=document.querySelector('#coordsTable tbody');
+  tb.innerHTML=[...VENUES].sort((a,b)=>b.deck-a.deck||b.x-a.x).map(v=>
+    `<tr><td>${v.name}</td><td>${CATS[v.cat].label}</td><td class="num">${v.deck}</td>
+     <td class="num">${v.x>=0?'+':''}${v.x}</td><td class="num">+${v.y}</td>
+     <td class="num">${v.z>=0?'+':''}${v.z}</td></tr>`).join('');
+  coordsOverlay.classList.add('open');
+});
+document.getElementById('coordsClose').addEventListener('click',()=>coordsOverlay.classList.remove('open'));
+coordsOverlay.addEventListener('click',e=>{if(e.target===coordsOverlay)coordsOverlay.classList.remove('open');});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){coordsOverlay.classList.remove('open');panel.classList.remove('open');}
+});
+
+/* =========================================================
+   RENDER LOOP
+   ========================================================= */
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let t=0;
+function loop(){
+  requestAnimationFrame(loop);
+  t+=0.016;
+  if(autoSpin){ sph.theta+=0.0012; applyCam(); }
+  if(!reduced){
+    const pulse=1+Math.sin(t*2.2)*0.08;
+    pins.forEach(p=>{ if(p!==hovered) p.scale.setScalar(p.userData.base*pulse); });
+    ship.position.y=Math.sin(t*0.5)*0.03;
+    ship.rotation.z=Math.sin(t*0.35)*0.004;
+  }
+  renderer.render(scene,camera);
+}
+loop();
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>

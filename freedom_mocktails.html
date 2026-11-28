@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Carnival Freedom — Zero-Proof Drink Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:#f0ebe1;min-height:100vh;padding-bottom:100px;overscroll-behavior:none;}
+
+/* ── HEADER ── */
+.header{background:#0d3547;padding:20px 20px 18px;}
+.header-eyebrow{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#7dcec4;margin-bottom:6px;}
+.header-title{font-family:'Playfair Display',serif;font-size:28px;color:#fff;line-height:1.15;}
+.header-sub{font-size:12.5px;color:rgba(255,255,255,.45);margin-top:4px;}
+
+/* ── FILTERS ── */
+.filters{padding:14px 20px 0;}
+.filter-label{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:#8a7a6a;margin-bottom:9px;}
+.chip-row{display:flex;flex-wrap:wrap;gap:7px;}
+.divider{height:1px;background:#d4cfc7;margin:14px 0;}
+.filter-status{margin-top:10px;min-height:22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12.5px;}
+.filter-status strong{color:#0d3547;}
+.clear-btn{font-size:12px;color:#c4793a;background:none;border:none;cursor:pointer;padding:0;font-family:'Inter',sans-serif;}
+
+/* ── CHIP BASE ── */
+.chip{cursor:pointer;border:1.5px solid #ccc8c0;background:#fff;border-radius:20px;padding:7px 13px;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;transition:all .15s;user-select:none;font-family:'Inter',sans-serif;color:#5a6670;white-space:nowrap;}
+.chip:hover{border-color:#1a7a8a;color:#1a7a8a;}
+.chip.on-taste{background:#0d3547;border-color:#0d3547;color:#7dcec4;font-weight:600;}
+
+/* ── CARD AREA ── */
+.card-area{padding:8px 20px 0;}
+.card-wrap{position:relative;height:520px;}
+
+.card-shadow-2{position:absolute;left:14px;right:14px;bottom:0;height:506px;border-radius:18px;transform:translateY(14px) scale(.91);z-index:1;pointer-events:none;transition:background .3s;}
+.card-shadow-1{position:absolute;left:7px;right:7px;bottom:0;height:513px;border-radius:18px;transform:translateY(7px) scale(.96);z-index:2;pointer-events:none;transition:background .3s,transform .3s cubic-bezier(.4,0,.2,1);}
+
+.card-main{position:absolute;left:0;right:0;bottom:0;height:520px;border-radius:18px;z-index:3;overflow:hidden;cursor:grab;touch-action:pan-y;will-change:transform;display:flex;flex-direction:column;}
+.card-main:active{cursor:grabbing;}
+.card-main.no-transition{transition:none!important;}
+.card-main.animating{transition:transform .3s cubic-bezier(.4,0,.2,1),opacity .3s;}
+
+.card-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+.card-scroll::-webkit-scrollbar{width:3px;}
+.card-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:2px;}
+
+/* ── EMPTY STATE ── */
+.empty-card{position:absolute;inset:0;border-radius:18px;background:#e8e2d8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:3;}
+.empty-card-icon{font-size:32px;}
+.empty-card-title{font-family:'Playfair Display',serif;font-size:18px;color:#5a6670;}
+.empty-card-sub{font-size:13px;color:#8a7a6a;}
+
+/* ── CARD INNER ── */
+.c-topbar{padding:14px 16px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.c-bars{display:flex;flex-wrap:wrap;gap:4px;flex:1;}
+.c-bar-badge{border-radius:6px;padding:3px 9px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;font-weight:500;background:rgba(255,255,255,.12);}
+.c-match{border-radius:20px;padding:3px 9px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;white-space:nowrap;flex-shrink:0;}
+.c-name-row{padding:0 16px 10px;}
+.c-name{font-family:'Playfair Display',serif;font-size:22px;color:#fff;font-weight:700;line-height:1.15;margin-bottom:7px;}
+.c-tastes{display:flex;flex-wrap:wrap;gap:4px;}
+.c-taste{border-radius:12px;padding:2px 8px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.05em;font-weight:500;}
+.c-spirit-row{padding:0 16px 10px;}
+.c-spirit{display:inline-block;border-radius:6px;padding:3px 9px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;}
+.c-divider{margin:0 16px 10px;height:1px;}
+.c-section-label{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:7px;}
+.c-ingredients{padding:0 16px 10px;}
+.c-ing-item{display:flex;gap:6px;font-size:13px;color:rgba(255,255,255,.9);line-height:1.5;padding-left:8px;}
+.c-ing-bullet{flex-shrink:0;}
+.c-ing-section{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:6px;}
+.c-method{padding:0 16px 10px;font-size:12.5px;color:rgba(255,255,255,.85);line-height:1.65;white-space:pre-line;}
+.c-tiles{margin:0 16px 10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.c-tile{background:rgba(0,0,0,.2);border-radius:8px;padding:8px 10px;}
+.c-tile-label{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:3px;}
+.c-tile-val{font-size:11.5px;color:rgba(255,255,255,.82);line-height:1.45;}
+.c-expand-btn{margin:4px 16px 16px;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 16px;border-radius:10px;border:none;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:500;transition:all .2s;width:calc(100% - 32px);}
+
+/* ── MODS PANEL ── */
+.mods-panel{overflow:hidden;transition:max-height .35s cubic-bezier(.4,0,.2,1),opacity .25s;max-height:0;opacity:0;}
+.mods-panel.open{max-height:320px;opacity:1;}
+.mods-inner{padding:14px 20px 20px;background:#e8e2d8;border-top:1px solid #d4cfc7;}
+.mods-panel-label{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:#8a7a6a;margin-bottom:10px;}
+.mod-tabs{display:flex;gap:6px;margin-bottom:10px;}
+.mod-tab{display:inline-flex;align-items:center;padding:5px 11px;border-radius:14px;font-size:10.5px;font-family:'IBM Plex Mono',monospace;letter-spacing:.06em;cursor:pointer;border:1.5px solid transparent;transition:all .15s;user-select:none;text-transform:uppercase;font-weight:500;opacity:.5;background:rgba(0,0,0,.05);color:#8a7a6a;}
+.mod-tab:hover{opacity:.85;}
+.mod-tab.active{opacity:1;}
+.mod-text{border-radius:10px;padding:10px 14px;font-size:13px;color:#1c2830;line-height:1.65;}
+
+/* ── NAV ── */
+.nav-row{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:14px;}
+.nav-btn{width:42px;height:42px;border-radius:50%;border:1.5px solid #ccc8c0;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:17px;transition:all .15s;color:#2e3c46;}
+.nav-btn:hover{background:#0d3547;color:#7dcec4;border-color:#0d3547;}
+.nav-counter{font-size:13px;color:#5a6670;min-width:70px;text-align:center;}
+.dots-row{display:flex;gap:6px;justify-content:center;margin-top:10px;align-items:center;}
+.dot{height:7px;border-radius:50%;transition:all .25s;cursor:pointer;background:#ccc8c0;}
+.dot.active{border-radius:3px;}
+.dot-overflow{font-size:11px;color:#8a7a6a;}
+
+/* ── RANDOM FAB ── */
+.random-fab{position:fixed;bottom:24px;right:24px;width:58px;height:58px;border-radius:50%;background:linear-gradient(145deg,#c4793a,#e89048);border:none;cursor:pointer;font-size:24px;box-shadow:0 4px 20px rgba(196,121,58,.5);display:flex;align-items:center;justify-content:center;transition:transform .15s,box-shadow .15s;z-index:90;}
+.random-fab:hover{transform:scale(1.1);box-shadow:0 6px 28px rgba(196,121,58,.65);}
+.random-fab:active{transform:scale(.94);}
+
+/* ── OVERLAY / BOTTOM SHEET ── */
+.overlay{position:fixed;inset:0;z-index:200;background:rgba(10,25,35,.72);display:flex;align-items:flex-end;animation:fadeIn .22s ease;}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.bottom-sheet{width:100%;background:#f0ebe1;border-radius:22px 22px 0 0;padding:20px 20px 52px;animation:slideUp .3s cubic-bezier(.34,1.16,.64,1);max-height:88vh;overflow-y:auto;}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.sheet-handle{width:36px;height:4px;border-radius:2px;background:#ccc8c0;margin:0 auto 18px;}
+.sheet-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;}
+.sheet-eyebrow{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#c4793a;margin-bottom:5px;}
+.sheet-title{font-family:'Playfair Display',serif;font-size:22px;color:#0d3547;line-height:1.2;}
+.sheet-close{background:none;border:none;font-size:24px;cursor:pointer;color:#8a7a6a;line-height:1;margin-top:2px;}
+.sheet-card{border-radius:16px;padding:16px 16px 14px;margin-bottom:14px;}
+.sheet-mods-label{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#8a7a6a;margin-bottom:8px;}
+.sheet-mod-item{border-radius:10px;padding:10px 14px;margin-bottom:8px;}
+.sheet-mod-type{font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px;}
+.sheet-mod-text{font-size:13px;color:#2e3c46;line-height:1.6;}
+.roll-again{margin-top:18px;width:100%;padding:13px;border-radius:12px;background:#0d3547;color:#7dcec4;border:none;font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;font-weight:500;}
+
+@keyframes spinIn{
+  0%{transform:rotateY(-80deg) scale(.85);opacity:0;}
+  70%{transform:rotateY(8deg) scale(1.02);}
+  100%{transform:rotateY(0deg) scale(1);opacity:1;}
+}
+.spin-in{animation:spinIn .45s cubic-bezier(.34,1.06,.64,1);}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-eyebrow">Carnival Freedom · Zero-Proof</div>
+  <div class="header-title">Drink Finder</div>
+  <div class="header-sub" id="header-sub">Swipe or tap arrows · 17 confirmed mocktails</div>
+</div>
+
+<div class="filters">
+  <div class="filter-label">Filter by bar</div>
+  <div id="bar-filters" class="chip-row"></div>
+  <div class="divider"></div>
+  <div class="filter-label">Filter by taste</div>
+  <div id="taste-filters" class="chip-row"></div>
+  <div id="filter-status" class="filter-status"></div>
+</div>
+
+<div class="card-area">
+  <div class="card-wrap" id="card-wrap">
+    <div id="card-shadow-2" class="card-shadow-2"></div>
+    <div id="card-shadow-1" class="card-shadow-1"></div>
+    <div id="card-main" class="card-main">
+      <div id="card-scroll" class="card-scroll"></div>
+    </div>
+    <div id="empty-state" class="empty-card" style="display:none">
+      <div class="empty-card-icon">🔍</div>
+      <div class="empty-card-title">No drinks match</div>
+      <div class="empty-card-sub">Try removing a filter</div>
+    </div>
+  </div>
+
+  <div id="mods-panel" class="mods-panel"></div>
+
+  <div class="nav-row">
+    <button class="nav-btn" id="btn-prev">←</button>
+    <div id="nav-counter" class="nav-counter"></div>
+    <button class="nav-btn" id="btn-next">→</button>
+  </div>
+  <div id="dots" class="dots-row"></div>
+</div>
+
+<button class="random-fab" id="random-fab" title="Random drink">🎲</button>
+<div id="overlay" class="overlay" style="display:none"></div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+
+const TASTE_OPTIONS = [
+  {id:'herbal',     label:'Herbal',       emoji:'🌿'},
+  {id:'spicy',      label:'Spicy',        emoji:'🌶️'},
+  {id:'tropical',   label:'Tropical',     emoji:'🌴'},
+  {id:'citrus',     label:'Citrus',       emoji:'🍋'},
+  {id:'creamy',     label:'Creamy',       emoji:'🥥'},
+  {id:'fruity',     label:'Fruity',       emoji:'🍓'},
+  {id:'refreshing', label:'Refreshing',   emoji:'💧'},
+  {id:'sweet',      label:'Sweet',        emoji:'🍬'},
+  {id:'dry',        label:'Dry / Bitter', emoji:'🍸'},
+];
+
+const TIER = {
+  alchemy:{label:'Alchemy Bar', bg:'#0d3547',mid:'#1a6070',accent:'#7dcec4',chip:'rgba(125,206,196,0.18)',chipText:'#7dcec4'},
+  pool:   {label:'Pool Deck',   bg:'#8a4a1a',mid:'#b86228',accent:'#f5c894',chip:'rgba(245,200,148,0.18)',chipText:'#f5c894'},
+  indoor: {label:'Indoor Bar',  bg:'#2e3c46',mid:'#415a6a',accent:'#b0c8d4',chip:'rgba(176,200,212,0.18)',chipText:'#b0c8d4'},
+};
+
+const BAR_OPTIONS = [
+  {name:'Alchemy Bar',            tier:'alchemy', emoji:'⚗️'},
+  {name:'RedFrog Rum Bar',        tier:'pool',    emoji:'🐸'},
+  {name:'BlueIguana Tequila Bar', tier:'pool',    emoji:'🦎'},
+  {name:"Scott's Piano Bar",      tier:'indoor',  emoji:'🎹'},
+  {name:'Heroes Tribute Bar',     tier:'indoor',  emoji:'🎖️'},
+  {name:'Serenity Bar',           tier:'indoor',  emoji:'🌊'},
+];
+
+const MOD_STYLE = {
+  herbal:    {label:'Herbal',   color:'#4caf82', bg:'rgba(76,175,130,0.12)'},
+  spicy:     {label:'Spice',    color:'#e07030', bg:'rgba(224,112,48,0.12)'},
+  tropical:  {label:'Tropical', color:'#e8b430', bg:'rgba(232,180,48,0.12)'},
+  citrus:    {label:'Citrus',   color:'#d4a820', bg:'rgba(212,168,32,0.12)'},
+  creamy:    {label:'Creamy',   color:'#c8a87e', bg:'rgba(200,168,126,0.12)'},
+  fruity:    {label:'Fruity',   color:'#c06090', bg:'rgba(192,96,144,0.12)'},
+  refreshing:{label:'Refresh',  color:'#50a8d0', bg:'rgba(80,168,208,0.12)'},
+  sweet:     {label:'Sweet',    color:'#e070b8', bg:'rgba(224,112,184,0.12)'},
+  dry:       {label:'Dry',      color:'#8098a8', bg:'rgba(128,152,168,0.12)'},
+};
+
+const DRINKS = [
+  {id:1,name:'Cucumber Sunrise',tier:'alchemy',bars:['Alchemy Bar'],tastes:['herbal','citrus','refreshing'],
+   spirit:"Lyre's Agave Blanco",
+   ingredients:['2 oz  Lyre\'s Agave Blanco','¾ oz  watermelon syrup','3      cucumber wheels (+ 1 garnish)','¾ oz  fresh lime juice','½ oz  orange juice'],
+   method:'Muddle 3 cucumber wheels in shaker tin. Add remaining ingredients over ice. Shake vigorously 12–15 sec. Double-strain through fine mesh into glass.',
+   glass:'Rocks glass over fresh ice',garnish:'Cucumber wheel on rim',
+   note:"The vegetal agave backbone frames cucumber better than any neutral spirit proxy.",
+   mods:[
+     {type:'herbal',  text:'Muddle fresh basil alongside the cucumber. Peppery basil oils cut the watermelon sweetness and amplify the vegetal aromatics without adding sugar.'},
+     {type:'spicy',   text:'Add a small pour of chipotle pineapple syrup before shaking. Capsaicin against cold watermelon and cucumber produces a striking throat heat.'},
+     {type:'creamy',  text:'Float ½ oz cream of coconut over the finished drink. Rounds the lime\'s sharpness and adds the viscosity the absent spirit would have provided.'},
+   ]},
+  {id:2,name:'Martini Seduction',tier:'alchemy',bars:['Alchemy Bar'],tastes:['tropical','citrus','fruity'],
+   spirit:"Lyre's White Cane",
+   ingredients:['2 oz  Lyre\'s White Cane','1 oz  red passion fruit nectar','¾ oz  fresh lime juice','¼ oz  fresh orange juice'],
+   method:"Combine all ingredients in shaker over ice. Shake vigorously 12–15 sec. Double-strain into chilled coupe or martini glass. Express orange twist over surface; rest on rim.",
+   glass:'Chilled coupe or martini glass',garnish:'Orange twist',
+   note:"The White Cane's molasses undertone supports the aggressive tartness of the passion fruit where a neutral substitute would collapse.",
+   mods:[
+     {type:'herbal',  text:'Muddle 8–10 fresh mint leaves into the passion fruit nectar before shaking. Menthol cooling cuts the intensity and adds aromatic lift alcohol would otherwise provide.'},
+     {type:'spicy',   text:'Add ¼ oz chipotle pineapple syrup before shaking. Smoky heat against tropical tartness — one of the better Alchemy modifications.'},
+     {type:'creamy',  text:'Add ½ oz cream of coconut, shaken vigorously. Passion fruit and coconut fats bind into a velvety texture that coats the palate significantly longer.'},
+   ]},
+  {id:3,name:'Spicy Chipotle Pineapple Martini',tier:'alchemy',bars:['Alchemy Bar'],tastes:['spicy','tropical','herbal'],
+   spirit:"Lyre's Agave Blanco",
+   ingredients:['2 oz  Lyre\'s Agave Blanco','¾ oz  chipotle pineapple syrup','1½ oz pineapple juice','¼ oz  simple syrup','10    fresh mint leaves'],
+   method:'Muddle mint leaves in shaker tin. Add remaining ingredients over ice. Shake vigorously 12–15 sec. Double-strain into chilled martini glass.',
+   glass:'Chilled martini glass',garnish:'Mint sprig',
+   note:"Official Lyre's cocktail at Alchemy. The agave earthiness complements chipotle smoke far better than a neutral spirit.",
+   mods:[
+     {type:'herbal',  text:'Swap mint for 8–10 fresh basil leaves. Savory basil and chipotle smoke read as a culinary pair rather than a cooling contrast — more complex mid-palate.'},
+     {type:'spicy',   text:'Drop the simple syrup entirely. Without the sugar buffer, the chipotle capsaicin and Lyre\'s Agave bite become dominant — a significantly more adult drink.'},
+     {type:'tropical',text:'Replace simple syrup with ¼ oz watermelon syrup. Watermelon-chipotle is a proven culinary pairing that extends the finish differently.'},
+   ]},
+  {id:4,name:'Restorative Basil Drop',tier:'alchemy',bars:['Alchemy Bar'],tastes:['herbal','citrus','refreshing','dry'],
+   spirit:"Lyre's Dry London",
+   ingredients:['2 oz  Lyre\'s Dry London','10    fresh basil leaves','¾ oz  simple syrup','1 oz  fresh lime juice'],
+   method:"Muddle basil leaves with simple syrup in shaker tin. Add Lyre's Dry London and lime over ice. Shake vigorously 12–15 sec. Double-strain into glass. Smack a fresh basil leaf to release oils; lay on surface.",
+   glass:'Rocks glass over ice OR chilled coupe',garnish:'Fresh basil leaf on surface',
+   note:"Official Lyre's cocktail. The Dry London's juniper and botanicals elevate the basil in a way no neutral spirit substitute can achieve.",
+   mods:[
+     {type:'herbal',  text:"Muddle 3 thin cucumber slices alongside the basil. The cucumber's water content softens the lime acids and extends the herbal aromatics — a profoundly cooling nose."},
+     {type:'spicy',   text:'Replace simple syrup with ¾ oz chipotle pineapple syrup. Smoky heat against peppery basil is a compelling adult combination tied together by the Dry London botanicals.'},
+     {type:'sweet',   text:'Replace simple syrup with ¾ oz watermelon syrup. Basil-watermelon is a classic warm-weather pairing — sweeter and more hydrating without losing the herbal core.'},
+   ]},
+  {id:5,name:'The Perfect Storm',tier:'alchemy',bars:['Alchemy Bar'],tastes:['sweet','fruity','creamy'],
+   spirit:"Lyre's Spiced Cane + White Cane",
+   ingredients:['1½ oz Lyre\'s Spiced Cane','½ oz  Lyre\'s White Cane','1½ oz strawberry purée','1      fresh rosemary sprig','¾ oz  fresh lime juice'],
+   method:'Bruise rosemary sprig by clapping between palms; place in shaker. Add remaining ingredients over ice. Shake vigorously 12–15 sec. Fine-strain into glass. Spank a fresh rosemary sprig as garnish.',
+   glass:'Rocks glass over fresh ice',garnish:'Fresh rosemary sprig',
+   note:"Official Lyre's cocktail. Dual cane spirits' vanilla and clove notes carry the dense berry without becoming cloying.",
+   mods:[
+     {type:'herbal',  text:'Swap rosemary for 10 fresh mint leaves. Menthol cooling shifts the character from wintery-piney to tropical-fresh — more Caribbean-appropriate.'},
+     {type:'spicy',   text:"Drop the strawberry purée. Build with Lyre's Spiced Cane, ½ oz honey syrup, lime, and top with 2 oz club soda. The baking spices drive the entire drink — cleaner and drier."},
+     {type:'creamy',  text:'Add ¾ oz cream of coconut to the build before shaking. Coconut fat binds the berry into a richer, thicker body that coats the palate.'},
+   ]},
+  {id:6,name:'The Remedy',tier:'alchemy',bars:['Alchemy Bar'],tastes:['tropical','citrus','fruity','sweet'],
+   spirit:"Lyre's Spiced Cane + White Cane",
+   ingredients:['1 oz  Lyre\'s Spiced Cane','1 oz  Lyre\'s White Cane','1 oz  coconut water','1½ oz orange juice','1½ oz pineapple juice','¾ oz  fresh lime juice'],
+   method:'Combine all ingredients in shaker over ice. Shake vigorously 12–15 sec. Strain into rocks glass over fresh ice. Garnish with orange slice.',
+   glass:'Rocks glass over fresh ice',garnish:'Orange slice or wheel',
+   note:"Official Lyre's cocktail. The Spiced Cane's caramel and molasses anchor the tropical fruit punch.",
+   mods:[
+     {type:'herbal',  text:"Muddle 10 fresh mint leaves into the citrus juices before building. The mint provides aromatic lift that alcohol's volatility would otherwise carry to the nose."},
+     {type:'spicy',   text:'Add ¼ oz chipotle pineapple syrup and increase lime to 1 oz. The compounding warmth comes closest to simulating a high-proof punch\'s throat sensation.'},
+     {type:'creamy',  text:"Replace coconut water with ¾ oz cream of coconut. Shifts from tropical punch to a creamy colada — the Lyre's Spiced Cane holds its own against the fat."},
+   ]},
+  {id:7,name:'Placebo Effect',tier:'alchemy',bars:['Alchemy Bar'],tastes:['herbal','spicy','citrus','refreshing'],
+   spirit:'None — ginger beer base',
+   ingredients:['10    fresh mint leaves','¾ oz  simple syrup','¾ oz  fresh lime juice','4 oz  ginger beer'],
+   method:'Muddle mint leaves with simple syrup in shaker. Add lime juice and a small scoop of ice. Shake briefly 5–6 sec only. Strain into copper mug or rocks glass over fresh ice. Top with ginger beer. Do not stir.',
+   glass:'Copper mug or rocks glass over ice',garnish:'Fresh mint sprig slapped against palm',
+   note:'House mocktail — no alcoholic version. Ginger heat does all the structural work and it works genuinely well.',
+   mods:[
+     {type:'herbal',  text:'Add 3 thin cucumber slices to the muddle alongside the mint. Combined vegetal-menthol aromatics create a more layered, sophisticated nose.'},
+     {type:'spicy',   text:'Add ¼ oz chipotle pineapple syrup to the build. Gingerol and capsaicin simultaneously is the closest zero-proof throat hit Alchemy can produce without spirits.'},
+     {type:'fruity',  text:'Add ¾ oz passion fruit nectar (Alchemy stocks it). The tropical tartness thickens the thin ginger beer body and makes the drink read like a real cocktail.'},
+   ]},
+  {id:8,name:'Miami Vice',tier:'pool',bars:['RedFrog Rum Bar','BlueIguana Tequila Bar'],tastes:['creamy','tropical','sweet','fruity'],
+   spirit:'None available',
+   ingredients:['— Piña Colada half —','2 oz  cream of coconut','3 oz  pineapple juice','— Strawberry Daiquiri half —','2 oz  strawberry purée','¾ oz  fresh lime juice','½ oz  simple syrup'],
+   method:'Blend piña colada ingredients with 1 heaping cup ice until smooth; set aside. Blend daiquiri ingredients with 1 heaping cup ice until smooth. Pour piña colada into hurricane glass filling roughly half. Slowly spoon strawberry daiquiri alongside so the two sit side-by-side. Serve with two straws.',
+   glass:'Hurricane glass — no ice (blended)',garnish:'Orange wheel and cherry on rim',
+   note:'Best zero-proof option on the pool deck. Frozen format and cream of coconut compensate for absent rum more than any other drink here.',
+   mods:[
+     {type:'herbal',  text:'Ask bartender to muddle 8 mint leaves into the colada half before blending. Menthol against cold coconut cream creates an unexpected aromatic contrast to the strawberry side.'},
+     {type:'spicy',   text:'Ask for ginger beer on the side; pour a splash over the top after serving. The ginger bite introduces the only throat heat available at this bar.'},
+     {type:'creamy',  text:'Request extra cream of coconut in the colada half — notably more than standard. More fat equals heavier body, the primary compensation for absent rum viscosity.'},
+   ]},
+  {id:9,name:'Caribbean Colada',tier:'pool',bars:['RedFrog Rum Bar'],tastes:['creamy','tropical','sweet'],
+   spirit:'None available',
+   ingredients:['1½ oz banana purée','2 oz  cream of coconut','3 oz  pineapple juice'],
+   method:'Combine all ingredients in blender with 1 heaping cup ice. Blend until completely smooth, 20–25 sec. Pour into hurricane glass. Garnish with pineapple wedge.',
+   glass:'Hurricane glass — no ice (blended)',garnish:'Pineapple wedge on rim',
+   note:"This drink relies on rum's caramel backbone. Without it, banana and coconut carry the flavor but depth is noticeably absent.",
+   mods:[
+     {type:'spicy',   text:'Top finished drink with 2 oz ginger beer poured gently over the top. The sharp bite cuts the cloying banana-coconut sweetness and introduces adult structure.'},
+     {type:'creamy',  text:'Request double cream of coconut and ½ oz extra lime. The heightened fat-to-juice ratio creates a richer, more indulgent body.'},
+     {type:'fruity',  text:'Blend 1 oz strawberry purée into the build alongside the banana. Berry-banana-coconut is a notably more complex frozen drink.'},
+   ]},
+  {id:10,name:'Mango Magic',tier:'pool',bars:['RedFrog Rum Bar'],tastes:['tropical','fruity','sweet'],
+   spirit:'None available',
+   ingredients:['2 oz  mango purée','¾ oz  fresh lime juice','¼ oz  simple syrup','10    fresh mint leaves','4 oz  ginger beer'],
+   method:"Muddle mint with simple syrup and lime in shaker. Add mango purée and ice. Shake vigorously 12 sec. Strain into rocks glass over fresh ice. Top with ginger beer. Do not stir.",
+   glass:'Rocks glass over fresh ice',garnish:'Mint sprig and lime wheel',
+   note:"Without the spiced rum's vanilla and clove, this is a mango slushie. Ginger beer is doing all the structural work.",
+   mods:[
+     {type:'herbal',  text:"Ask for double mint, muddled very aggressively. Essential oils from heavy muddling provide aromatic lift that partially replaces alcohol's carrier function."},
+     {type:'spicy',   text:'Increase ginger beer to 6 oz and reduce lime to ½ oz. Heavy ginger is the best approximation of spiced rum character available here.'},
+     {type:'creamy',  text:'Blend mango purée with 1½ oz cream of coconut instead. Richer body and the coconut fat suspends the mango flavor on the palate significantly longer.'},
+   ]},
+  {id:11,name:"Red's Rum Treasure",tier:'pool',bars:['RedFrog Rum Bar'],tastes:['tropical','sweet','fruity'],
+   spirit:'None available',
+   ingredients:['3 oz  guava-pineapple juice','2 oz  cream of coconut','1 oz  Sprite (or lemon-lime soda)','      Fresh nutmeg for grating'],
+   method:"Combine guava-pineapple juice and cream of coconut in shaker over ice. Shake well 10 sec. Strain into glass over fresh ice. Top with Sprite. Grate fresh nutmeg generously over surface. Serve immediately before nutmeg sinks.",
+   glass:'Rocks glass or specialty glass over ice',garnish:'Freshly grated nutmeg — be generous',
+   note:'Nutmeg is carrying disproportionate weight. Request extra grating — it is the only spice-complexity element left after the rum is removed.',
+   mods:[
+     {type:'herbal',  text:'Request maximum nutmeg, grated at least 8–10 strokes. Nutmeg is an aromatic spice and the most effective complexity tool available at this bar.'},
+     {type:'spicy',   text:'Replace Sprite with 2 oz ginger beer. The ginger\'s warmth reinforces the nutmeg\'s spice character — the single most impactful swap at any non-Alchemy bar.'},
+     {type:'creamy',  text:'Ask to blend with extra cream of coconut rather than serve over ice. The frozen frothy guava-coconut texture is significantly more satisfying.'},
+   ]},
+  {id:12,name:"Blue's Patrón Margarita",tier:'pool',bars:['BlueIguana Tequila Bar'],tastes:['citrus','spicy','dry'],
+   spirit:'Ritual Zero-Proof Tequila*',
+   ingredients:['2 oz  Ritual Zero-Proof Tequila*','1 oz  orange juice','1 oz  fresh lime juice','½ oz  agave nectar','      Coarse salt for rim'],
+   method:"Run lime wedge around rocks glass rim; dip in coarse salt. Combine all ingredients in shaker over ice. Shake vigorously 12–15 sec. Strain into prepared glass over fresh ice.\n\n* Confirm Ritual is stocked for Cheers Zero Proof before ordering.",
+   glass:'Rocks glass, salted rim, over fresh ice',garnish:'Lime wheel on rim',
+   note:'Ritual Zero-Proof Tequila is the closest available substitute at BlueIguana. Confirm with bartender before ordering.',
+   mods:[
+     {type:'herbal',  text:"Muddle 8 fresh mint leaves into the agave nectar and lime before adding Ritual. The mint oil complements Ritual's botanical character and elevates perceived complexity."},
+     {type:'spicy',   text:'Add ½ oz chipotle pineapple syrup (confirmed stocked at BlueIguana) before shaking. The single best modification available at this bar for adult complexity.'},
+     {type:'sweet',   text:'Request blended frozen with agave increased to ¾ oz. A denser, icier liquid compensates somewhat for absent tequila viscosity.'},
+   ]},
+  {id:13,name:'Bite of the Iguana',tier:'pool',bars:['BlueIguana Tequila Bar'],tastes:['citrus','fruity','sweet'],
+   spirit:'Ritual Zero-Proof Tequila*',
+   ingredients:['1½ oz Ritual Zero-Proof Tequila*','½ oz  peach syrup','1½ oz orange juice','½ oz  fresh lime juice','1 oz  Sprite'],
+   method:"Combine Ritual, peach syrup, orange juice, and lime in shaker over ice. Shake vigorously 12 sec. Strain into rocks glass over fresh ice. Top with Sprite. Garnish with lime wedge.\n\n* Confirm Ritual availability before ordering.",
+   glass:'Rocks glass over fresh ice',garnish:'Lime wedge',
+   note:'The Sprite version will taste heavily of fruit punch — the ginger beer modification below is significantly better.',
+   mods:[
+     {type:'herbal',  text:'Request fresh mint if available — even a slapped mint garnish adds meaningful aromatic lift over a citrus-peach drink.'},
+     {type:'spicy',   text:'Swap Sprite for 2 oz ginger beer. The most impactful single modification at any pool deck bar — makes this drink substantially more adult.'},
+     {type:'fruity',  text:'Swap peach syrup for 1½ oz mango purée and ask for it blended. Dense mango gives the weighted mouthfeel that spirits otherwise provide.'},
+   ]},
+  {id:14,name:'Agave Pineapple Tea',tier:'pool',bars:['BlueIguana Tequila Bar'],tastes:['tropical','citrus','spicy'],
+   spirit:'Ritual Zero-Proof Tequila*',
+   ingredients:['1½ oz Ritual Zero-Proof Tequila*','2 oz  pineapple juice','½ oz  fresh lime juice','¼ oz  agave nectar','2 oz  club soda'],
+   method:"Combine Ritual, pineapple juice, lime, and agave in shaker over ice. Shake vigorously 12 sec. Strain into rocks glass over fresh ice. Top with club soda.\n\n* Confirm Ritual availability before ordering.",
+   glass:'Rocks glass over fresh ice',garnish:'Lime wheel or pineapple leaf',
+   note:'Multi-spirit original — this becomes a botanical tequila-citrus punch. The rum, gin, and vodka have no substitutes at BlueIguana.',
+   mods:[
+     {type:'herbal',  text:"Request fresh mint muddled into the build. Menthol partially fills the aromatic gap left by gin's absent juniper."},
+     {type:'spicy',   text:'Add ½ oz chipotle pineapple syrup and swap club soda for 2 oz ginger beer. Compounding heat of ginger and chipotle partially substitutes for the absent spirits\' burn.'},
+     {type:'fruity',  text:'Replace club soda with 1½ oz guava-pineapple juice and increase agave to ½ oz. Thicker guava provides a denser, more satisfying mouthfeel.'},
+   ]},
+  {id:15,name:'Ragtime',tier:'indoor',bars:["Scott's Piano Bar"],tastes:['sweet','fruity','spicy'],
+   spirit:'None available',
+   ingredients:['1 oz  peach syrup','2 oz  cranberry juice','½ oz  grenadine','2 oz  ginger beer'],
+   method:'Combine peach syrup, cranberry juice, and grenadine in shaker over ice. Shake 10 sec. Strain into rocks glass over fresh ice. Top gently with ginger beer. Garnish with lime wheel.',
+   glass:'Rocks glass over fresh ice',garnish:'Lime wheel',
+   note:'Best zero-proof option at the indoor bars. Cranberry, peach, and ginger hold together reasonably well without spirits.',
+   mods:[
+     {type:'herbal',  text:"Request fresh mint if the Piano Bar has it for mojitos — slap a sprig against palm and lay on surface. Menthol and red berry is an underrated combination."},
+     {type:'spicy',   text:'Increase ginger beer to 3 oz and reduce cranberry to 1 oz. Makes ginger beer the primary driver — the strongest version of this drink without spirits.'},
+     {type:'fruity',  text:'Replace cranberry juice with 2 oz pineapple juice and add ½ oz coconut water. Pivots to a lighter, golden tropical version.'},
+   ]},
+  {id:16,name:'Space Age',tier:'indoor',bars:['Heroes Tribute Bar'],tastes:['citrus','sweet','refreshing'],
+   spirit:'None available',
+   ingredients:['¾ oz  peach syrup (tangerine if available)','2 oz  orange juice','¼ oz  agave nectar','¾ oz  fresh lemon juice','      Tang-sugar mixture for rim'],
+   method:'Mix equal parts Tang powder and sugar on small plate. Run lemon wedge around rocks glass rim; dip in Tang-sugar. Combine all liquid ingredients in shaker over ice. Shake vigorously 12 sec. Strain into prepared glass over fresh ice.',
+   glass:'Rocks glass, Tang-sugar rim, over fresh ice',garnish:'Orange wheel',
+   note:'Ask bartender if tangerine syrup is stocked — peach is the closest confirmed substitute but tangerine is better if available.',
+   mods:[
+     {type:'spicy',   text:'Reduce agave to ⅛ oz and increase lemon to 1 oz. Maximum acidity reads as adult where sweetness reads as juvenile.'},
+     {type:'creamy',  text:'Float ½ oz cream of coconut gently over the top. The citrus-coconut pairing produces a creamsicle-style entry on each sip without mixing into the acidic base below.'},
+     {type:'refreshing',text:'Top with 1 oz club soda and serve over maximum ice. The sparkling citrus format is the most refreshing expression of this drink.'},
+   ]},
+  {id:17,name:'Serenity Sparkling Sangría',tier:'indoor',bars:['Serenity Bar'],tastes:['refreshing','citrus','sweet','dry'],
+   spirit:'None available',
+   ingredients:['3 oz  club soda','1 oz  fresh lime juice','¾ oz  peach syrup','½ oz  grenadine'],
+   method:'Add lime juice, peach syrup, and grenadine to wine glass or large rocks glass over ice. Stir once gently to combine. Top with club soda — do not stir after adding. Garnish with lime wheel and mint sprig if available.',
+   glass:'Wine glass or large rocks glass over ice',garnish:'Lime wheel + mint sprig',
+   note:"Lyre's Prosecco is dining-room only — not available at the Serenity Bar itself. The original document's substitution cannot be ordered here.",
+   mods:[
+     {type:'herbal',  text:'Request fresh mint as garnish, slapped hard to release oils into the glass. Floral-menthol aromatics over sparkling citrus is the most elegant version this bar can produce.'},
+     {type:'spicy',   text:'Swap club soda for 3 oz ginger beer. The sparkling ginger-lime-peach format is a reasonable sangria-adjacent drink the bar can execute.'},
+     {type:'fruity',  text:'Float 1 oz mango or strawberry purée gently over the top after building — do not stir. Each sip pulls through the dense purée first, mimicking a traditional sangria float.'},
+   ]},
+];
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+
+const state = {
+  selectedTastes: new Set(),
+  selectedBars:   new Set(),
+  currentIdx:     0,
+  modsOpen:       false,
+  activeModIdx:   0,
+  isDragging:     false,
+  startX:         0,
+  startY:         0,
+  dragX:          0,
+  axisLocked:     null,
+  isExiting:      false,
+};
+
+// ─── COMPUTED ─────────────────────────────────────────────────────────────────
+
+function getRanked() {
+  let pool = DRINKS;
+  if (state.selectedBars.size > 0)
+    pool = pool.filter(d => d.bars.some(b => state.selectedBars.has(b)));
+  if (state.selectedTastes.size === 0) return pool;
+  return [...pool].sort((a, b) => {
+    const as = a.tastes.filter(t => state.selectedTastes.has(t)).length;
+    const bs = b.tastes.filter(t => state.selectedTastes.has(t)).length;
+    return bs - as;
+  });
+}
+
+// ─── HTML BUILDERS ────────────────────────────────────────────────────────────
+
+function buildBarBadges(bars, tier) {
+  const t = TIER[tier];
+  return bars.map(b =>
+    `<span class="c-bar-badge" style="border:1px solid ${t.accent}55;color:${t.accent};">📍 ${esc(b)}</span>`
+  ).join('');
+}
+
+function buildTasteChips(drink) {
+  const t = TIER[drink.tier];
+  return drink.tastes.map(id => {
+    const opt = TASTE_OPTIONS.find(o => o.id === id);
+    return `<span class="c-taste" style="background:${t.chip};color:${t.chipText};border:1px solid ${t.chipText}44;">${opt.emoji} ${opt.label}</span>`;
+  }).join('');
+}
+
+function buildIngredients(ings, accent) {
+  return ings.map(ing => {
+    if (ing.startsWith('—')) {
+      return `<div class="c-ing-section" style="color:${accent}88;">${esc(ing)}</div>`;
+    }
+    return `<div class="c-ing-item"><span class="c-ing-bullet" style="color:${accent}77;">·</span><span>${esc(ing)}</span></div>`;
+  }).join('');
+}
+
+function buildCardHTML(drink, ranked) {
+  const t = TIER[drink.tier];
+  const matchScore = buildMatchScore(drink);
+  const expandStyle = state.modsOpen
+    ? `background:${t.accent}22;color:${t.accent};border:1px solid ${t.accent}66;`
+    : `background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.6);border:1px solid rgba(255,255,255,0.15);`;
+
+  return `
+    <div class="c-topbar">
+      <div class="c-bars">${buildBarBadges(drink.bars, drink.tier)}</div>
+      ${matchScore}
+    </div>
+    <div class="c-name-row">
+      <div class="c-name">${esc(drink.name)}</div>
+      <div class="c-tastes">${buildTasteChips(drink)}</div>
+    </div>
+    <div class="c-spirit-row">
+      <span class="c-spirit" style="background:${t.accent}1a;border:1px solid ${t.accent}55;color:${t.accent};">${esc(drink.spirit)}</span>
+    </div>
+    <div class="c-divider" style="background:${t.accent}30;"></div>
+    <div class="c-ingredients">
+      <div class="c-section-label" style="color:${t.accent}99;">Ingredients</div>
+      ${buildIngredients(drink.ingredients, t.accent)}
+    </div>
+    <div class="c-divider" style="background:${t.accent}30;"></div>
+    <div class="c-method">
+      <div class="c-section-label" style="color:${t.accent}99;">Method</div>
+      ${esc(drink.method)}
+    </div>
+    <div class="c-tiles">
+      <div class="c-tile">
+        <div class="c-tile-label" style="color:${t.accent}88;">🥃 Glass</div>
+        <div class="c-tile-val">${esc(drink.glass)}</div>
+      </div>
+      <div class="c-tile">
+        <div class="c-tile-label" style="color:${t.accent}88;">✨ Garnish</div>
+        <div class="c-tile-val">${esc(drink.garnish)}</div>
+      </div>
+    </div>
+    <button class="c-expand-btn" id="expand-btn" style="${expandStyle}">
+      <span>${state.modsOpen ? '▲' : '▼'}</span>
+      <span>${state.modsOpen ? 'Hide Modifications' : 'Show Modifications'}</span>
+    </button>
+  `;
+}
+
+function buildMatchScore(drink) {
+  if (state.selectedTastes.size === 0) return '';
+  const count = drink.tastes.filter(t => state.selectedTastes.has(t)).length;
+  const max = state.selectedTastes.size;
+  const pct = max === 0 ? 0 : count / max;
+  const color = pct >= 0.66 ? '#4caf82' : pct >= 0.33 ? '#e8b430' : '#e07070';
+  return `<div class="c-match" style="background:${color}22;border:1.5px solid ${color};color:${color};">${count}/${max} match</div>`;
+}
+
+function buildModsPanel(drink) {
+  const ms = MOD_STYLE[drink.mods[state.activeModIdx].type] || MOD_STYLE.herbal;
+  const tabs = drink.mods.map((m, i) => {
+    const ms2 = MOD_STYLE[m.type] || MOD_STYLE.herbal;
+    const active = i === state.activeModIdx;
+    const style = active
+      ? `background:${ms2.bg};color:${ms2.color};border-color:${ms2.color}70;opacity:1;`
+      : '';
+    return `<button class="mod-tab${active?' active':''}" data-mod-idx="${i}" style="${style}">${ms2.label}</button>`;
+  }).join('');
+
+  return `
+    <div class="mods-inner">
+      <div class="mods-panel-label">Modifications</div>
+      <div class="mod-tabs">${tabs}</div>
+      <div class="mod-text" style="background:${ms.bg};border:1px solid ${ms.color}40;">
+        ${esc(drink.mods[state.activeModIdx].text)}
+      </div>
+    </div>
+  `;
+}
+
+function buildRandomSheet(drink) {
+  const t = TIER[drink.tier];
+  const sheetCard = `
+    <div class="sheet-card spin-in" style="background:linear-gradient(160deg,${t.mid},${t.bg});">
+      <div class="c-bars" style="margin-bottom:10px;">${buildBarBadges(drink.bars, drink.tier)}</div>
+      <div class="c-tastes" style="margin-bottom:8px;">${buildTasteChips(drink)}</div>
+      <span class="c-spirit" style="background:${t.accent}1a;border:1px solid ${t.accent}55;color:${t.accent};margin-bottom:10px;display:inline-block;">${esc(drink.spirit)}</span>
+      <div class="c-divider" style="background:${t.accent}30;margin:10px 0;"></div>
+      <div class="c-section-label" style="color:${t.accent}88;margin-bottom:7px;">Ingredients</div>
+      ${buildIngredients(drink.ingredients, t.accent)}
+      <div class="c-divider" style="background:${t.accent}30;margin:10px 0;"></div>
+      <div class="c-section-label" style="color:${t.accent}88;margin-bottom:7px;">Method</div>
+      <div style="font-size:12.5px;color:rgba(255,255,255,.85);line-height:1.65;white-space:pre-line;">${esc(drink.method)}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+        <div class="c-tile"><div class="c-tile-label" style="color:${t.accent}77;">🥃 Glass</div><div class="c-tile-val">${esc(drink.glass)}</div></div>
+        <div class="c-tile"><div class="c-tile-label" style="color:${t.accent}77;">✨ Garnish</div><div class="c-tile-val">${esc(drink.garnish)}</div></div>
+      </div>
+    </div>
+  `;
+
+  const modItems = drink.mods.map(m => {
+    const ms = MOD_STYLE[m.type] || MOD_STYLE.herbal;
+    return `
+      <div class="sheet-mod-item" style="background:${ms.bg};border:1px solid ${ms.color}40;">
+        <div class="sheet-mod-type" style="color:${ms.color};">${ms.label}</div>
+        <div class="sheet-mod-text">${esc(m.text)}</div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="bottom-sheet" id="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <div class="sheet-eyebrow">🎲 Random Pick</div>
+          <div class="sheet-title">${esc(drink.name)}</div>
+        </div>
+        <button class="sheet-close" id="sheet-close">×</button>
+      </div>
+      ${sheetCard}
+      <div class="sheet-mods-label">Modifications</div>
+      ${modItems}
+      <button class="roll-again" id="roll-again">🎲 Roll Again</button>
+    </div>
+  `;
+}
+
+function esc(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/\n/g,'<br>');
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+
+function renderBarFilters() {
+  const el = document.getElementById('bar-filters');
+  el.innerHTML = BAR_OPTIONS.map(o => {
+    const on = state.selectedBars.has(o.name);
+    const tc = TIER[o.tier];
+    const style = on
+      ? `background:${tc.mid};border-color:${tc.mid};color:${tc.accent};font-weight:600;`
+      : '';
+    return `<button class="chip" data-bar="${esc(o.name)}" style="${style}">${o.emoji} ${esc(o.name)}</button>`;
+  }).join('');
+}
+
+function renderTasteFilters() {
+  const el = document.getElementById('taste-filters');
+  el.innerHTML = TASTE_OPTIONS.map(o => {
+    const on = state.selectedTastes.has(o.id);
+    return `<button class="chip${on?' on-taste':''}" data-taste="${o.id}">${o.emoji} ${o.label}</button>`;
+  }).join('');
+}
+
+function renderFilterStatus(ranked) {
+  const el = document.getElementById('filter-status');
+  const hasFilter = state.selectedTastes.size > 0 || state.selectedBars.size > 0;
+  if (ranked.length === 0) {
+    el.innerHTML = `<span style="color:#b94040;">No drinks match — try removing a filter.</span>`;
+  } else if (hasFilter) {
+    const label = state.selectedTastes.size > 0 ? 'Sorted by taste match' : 'Filtered';
+    el.innerHTML = `
+      <span style="color:#5a6670;">${label} · <strong>${ranked.length}</strong> drink${ranked.length!==1?'s':''}</span>
+      <button class="clear-btn" id="clear-all">Clear all</button>
+    `;
+  } else {
+    el.innerHTML = `<span style="color:#8a7a6a;">Showing all ${ranked.length} drinks · select a bar or taste to filter</span>`;
+  }
+}
+
+function renderCard(ranked) {
+  const cardMain = document.getElementById('card-main');
+  const cardScroll = document.getElementById('card-scroll');
+  const empty = document.getElementById('empty-state');
+  const shadow1 = document.getElementById('card-shadow-1');
+  const shadow2 = document.getElementById('card-shadow-2');
+
+  if (ranked.length === 0) {
+    cardMain.style.display = 'none';
+    shadow1.style.display = 'none';
+    shadow2.style.display = 'none';
+    empty.style.display = 'flex';
+    return;
+  }
+
+  cardMain.style.display = 'flex';
+  empty.style.display = 'none';
+
+  const drink = ranked[state.currentIdx];
+  const t = TIER[drink.tier];
+  cardMain.style.background = `linear-gradient(160deg,${t.mid} 0%,${t.bg} 60%)`;
+  cardScroll.innerHTML = buildCardHTML(drink, ranked);
+
+  const next = ranked[(state.currentIdx + 1) % ranked.length];
+  const after = ranked[(state.currentIdx + 2) % ranked.length];
+
+  if (ranked.length > 1) {
+    shadow1.style.display = 'block';
+    shadow1.style.background = TIER[next.tier].bg;
+    shadow1.style.opacity = '0.7';
+  } else {
+    shadow1.style.display = 'none';
+  }
+  if (ranked.length > 2) {
+    shadow2.style.display = 'block';
+    shadow2.style.background = TIER[after.tier].bg;
+    shadow2.style.opacity = '0.55';
+  } else {
+    shadow2.style.display = 'none';
+  }
+}
+
+function renderModsPanel(ranked) {
+  const el = document.getElementById('mods-panel');
+  if (ranked.length === 0) { el.innerHTML = ''; el.classList.remove('open'); return; }
+  const drink = ranked[state.currentIdx];
+  el.innerHTML = buildModsPanel(drink);
+  el.classList.toggle('open', state.modsOpen);
+}
+
+function renderNav(ranked) {
+  document.getElementById('nav-counter').textContent =
+    ranked.length > 0 ? `${state.currentIdx + 1} / ${ranked.length}` : '0 / 0';
+
+  const dotCount = Math.min(ranked.length, 9);
+  const dotIdx = state.currentIdx % (dotCount || 1);
+  const t = ranked.length > 0 ? TIER[ranked[state.currentIdx].tier] : TIER.alchemy;
+  const dotsEl = document.getElementById('dots');
+  let html = Array.from({length: dotCount}, (_, i) => {
+    const active = i === dotIdx;
+    return `<div class="dot${active?' active':''}" data-dot-idx="${i}"
+      style="width:${active?20:7}px;background:${active?t.mid:'#ccc8c0'};"></div>`;
+  }).join('');
+  if (ranked.length > 9) html += `<span class="dot-overflow">+${ranked.length - 9}</span>`;
+  dotsEl.innerHTML = html;
+}
+
+function render() {
+  const ranked = getRanked();
+  if (state.currentIdx >= ranked.length && ranked.length > 0) state.currentIdx = 0;
+  renderBarFilters();
+  renderTasteFilters();
+  renderFilterStatus(ranked);
+  renderCard(ranked);
+  renderModsPanel(ranked);
+  renderNav(ranked);
+}
+
+// ─── ACTIONS ──────────────────────────────────────────────────────────────────
+
+function toggleBar(name) {
+  state.selectedBars.has(name) ? state.selectedBars.delete(name) : state.selectedBars.add(name);
+  state.currentIdx = 0;
+  state.modsOpen = false;
+  render();
+}
+
+function toggleTaste(id) {
+  state.selectedTastes.has(id) ? state.selectedTastes.delete(id) : state.selectedTastes.add(id);
+  state.currentIdx = 0;
+  state.modsOpen = false;
+  // auto-select best matching mod
+  const ranked = getRanked();
+  if (ranked.length > 0) {
+    const drink = ranked[0];
+    const i = drink.mods.findIndex(m => state.selectedTastes.has(m.type));
+    state.activeModIdx = i >= 0 ? i : 0;
+  }
+  render();
+}
+
+function clearAll() {
+  state.selectedTastes.clear();
+  state.selectedBars.clear();
+  state.currentIdx = 0;
+  state.modsOpen = false;
+  render();
+}
+
+function advance(dir) {
+  if (state.isExiting) return;
+  const ranked = getRanked();
+  if (ranked.length === 0) return;
+  const cardMain = document.getElementById('card-main');
+  const shadow1 = document.getElementById('card-shadow-1');
+
+  state.isExiting = true;
+  state.modsOpen = false;
+
+  const exitX = dir === 'left' ? '-140%' : '140%';
+  const exitRot = dir === 'left' ? '-22deg' : '22deg';
+  cardMain.style.transition = 'transform 0.3s cubic-bezier(0.4,0,0.2,1),opacity 0.3s';
+  cardMain.style.transform = `translateX(${exitX}) rotate(${exitRot})`;
+  cardMain.style.opacity = '0';
+  shadow1.style.transform = 'translateY(0) scale(1)';
+
+  setTimeout(() => {
+    const len = ranked.length;
+    state.currentIdx = dir === 'left'
+      ? (state.currentIdx + 1) % len
+      : (state.currentIdx - 1 + len) % len;
+    // auto best mod for new drink
+    const drink = ranked[state.currentIdx];
+    if (state.selectedTastes.size > 0) {
+      const i = drink.mods.findIndex(m => state.selectedTastes.has(m.type));
+      state.activeModIdx = i >= 0 ? i : 0;
+    } else {
+      state.activeModIdx = 0;
+    }
+    cardMain.style.transition = 'none';
+    cardMain.style.transform = '';
+    cardMain.style.opacity = '1';
+    state.isExiting = false;
+    render();
+  }, 300);
+}
+
+function pickRandom() {
+  const drink = DRINKS[Math.floor(Math.random() * DRINKS.length)];
+  const overlay = document.getElementById('overlay');
+  overlay.innerHTML = buildRandomSheet(drink);
+  overlay.style.display = 'flex';
+  overlay.onclick = (e) => { if (e.target === overlay) closeRandom(); };
+  document.getElementById('sheet-close').onclick = closeRandom;
+  document.getElementById('roll-again').onclick = pickRandom;
+}
+
+function closeRandom() {
+  document.getElementById('overlay').style.display = 'none';
+}
+
+// ─── DRAG ────────────────────────────────────────────────────────────────────
+
+function initDrag() {
+  const card = document.getElementById('card-main');
+
+  card.addEventListener('pointerdown', e => {
+    if (state.isExiting) return;
+    state.isDragging = true;
+    state.startX = e.clientX;
+    state.startY = e.clientY;
+    state.dragX = 0;
+    state.axisLocked = null;
+    card.setPointerCapture(e.pointerId);
+    card.style.transition = 'none';
+  });
+
+  card.addEventListener('pointermove', e => {
+    if (!state.isDragging || state.isExiting) return;
+    const dx = e.clientX - state.startX;
+    const dy = e.clientY - state.startY;
+    if (!state.axisLocked && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+      state.axisLocked = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+    }
+    if (state.axisLocked === 'h') {
+      e.preventDefault();
+      state.dragX = dx;
+      card.style.transform = `translateX(${dx}px) rotate(${dx * 0.038}deg)`;
+    }
+  });
+
+  card.addEventListener('pointerup', () => {
+    if (!state.isDragging) return;
+    state.isDragging = false;
+    state.axisLocked = null;
+    if (Math.abs(state.dragX) > 72) {
+      advance(state.dragX < 0 ? 'left' : 'right');
+    } else {
+      card.style.transition = 'transform 0.25s cubic-bezier(0.4,0,0.2,1)';
+      card.style.transform = '';
+    }
+    state.dragX = 0;
+  });
+
+  card.addEventListener('pointercancel', () => {
+    state.isDragging = false;
+    state.axisLocked = null;
+    state.dragX = 0;
+    card.style.transition = 'transform 0.25s';
+    card.style.transform = '';
+  });
+}
+
+// ─── EVENT DELEGATION ────────────────────────────────────────────────────────
+
+document.getElementById('bar-filters').addEventListener('click', e => {
+  const btn = e.target.closest('[data-bar]');
+  if (btn) toggleBar(btn.dataset.bar);
+});
+
+document.getElementById('taste-filters').addEventListener('click', e => {
+  const btn = e.target.closest('[data-taste]');
+  if (btn) toggleTaste(btn.dataset.taste);
+});
+
+document.getElementById('filter-status').addEventListener('click', e => {
+  if (e.target.id === 'clear-all') clearAll();
+});
+
+document.getElementById('card-scroll').addEventListener('click', e => {
+  if (e.target.closest('#expand-btn')) {
+    state.modsOpen = !state.modsOpen;
+    const ranked = getRanked();
+    renderCard(ranked);
+    renderModsPanel(ranked);
+    return;
+  }
+  const modBtn = e.target.closest('[data-mod-idx]');
+  if (modBtn) {
+    state.activeModIdx = parseInt(modBtn.dataset.modIdx, 10);
+    renderModsPanel(getRanked());
+  }
+});
+
+document.getElementById('card-scroll').addEventListener('pointerdown', e => {
+  if (e.target.closest('#expand-btn') || e.target.closest('[data-mod-idx]')) {
+    e.stopPropagation();
+  }
+});
+
+document.getElementById('dots').addEventListener('click', e => {
+  const dot = e.target.closest('[data-dot-idx]');
+  if (!dot) return;
+  const i = parseInt(dot.dataset.dotIdx, 10);
+  const dotIdx = state.currentIdx % Math.min(getRanked().length, 9);
+  if (i !== dotIdx) advance(i > dotIdx ? 'left' : 'right');
+});
+
+document.getElementById('btn-prev').addEventListener('click', () => advance('right'));
+document.getElementById('btn-next').addEventListener('click', () => advance('left'));
+document.getElementById('random-fab').addEventListener('click', pickRandom);
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+
+render();
+initDrag();
+</script>
+</body>
+</html>
